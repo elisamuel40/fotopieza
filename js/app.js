@@ -312,9 +312,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function startPhotoSession() {
         photoBuffer = [];
         isTakingSecondPhoto = false;
+        // Mostrar el video de la cámara antes de solicitar el stream para
+        // evitar que algunos navegadores bloqueen el evento `onplaying` si el
+        // elemento está oculto.
+        UIHandler.showCameraView(true);
         CameraHandler.startCamera()
             .then(() => {
-                UIHandler.showCameraView(true);
                 UIHandler.setTakePhotoButtonState(true, 1); // Tomar foto 1
                 UIHandler.setPhotoInstructions("Tome la primera foto de la pieza.");
             })
