@@ -369,25 +369,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'bottom-right');
             }
 
-            // 2. Remover fondo si está activado
-            if (appConfig.enableBackgroundRemoval && appConfig.photoroomApiKey) {
-                // PhotoEditor.removeBackground debe devolver un blob o dataURL
-                firstImage = await PhotoEditor.removeBackground(firstImage, appConfig.photoroomApiKey);
-            }
+            // 2. Procesar foto (remover fondo y/o aplicar watermark)
+            let processingBlob = await Utils.dataURLtoBlob(firstImage);
+            processingBlob = await PhotoEditor.processPhoto(processingBlob, {
+                removeBackground: appConfig.enableBackgroundRemoval,
+                photoroomApiKey: appConfig.photoroomApiKey,
+                applyWatermark: appConfig.enableWatermark,
+                watermarkSource: appConfig.watermarkDataUrl,
+                watermarkPosition: appConfig.watermarkPosition || 'center',
+                watermarkOpacity: appConfig.watermarkOpacity,
+                watermarkScale: appConfig.watermarkScale
+            });
 
-            // 3. Aplicar watermark si está activado
-            if (appConfig.enableWatermark && appConfig.watermarkDataUrl) {
-                firstImage = await PhotoEditor.applyWatermark(firstImage, appConfig.watermarkDataUrl, appConfig.watermarkPosition || 'center');
-            }
+            finalImageBlob = processingBlob;
+            firstImage = await Utils.blobToDataURL(processingBlob);
 
-            // Convertir la imagen final (que podría ser dataURL) a Blob para guardar
-            finalImageBlob = await Utils.dataURLtoBlob(firstImage);
-
-            // 4. Guardar en IndexedDB
+            // 3. Guardar en IndexedDB
             const fileName = `${currentProcessingSKU}.jpg`;
             await StorageHandler.savePhoto(currentProcessingSKU, fileName, finalImageBlob);
 
-            // 5. Actualizar estado y UI
+            // 4. Actualizar estado y UI
             photographedSKUs.add(currentProcessingSKU);
             pendingSKUs.delete(currentProcessingSKU); // Remover de pendientes
 
@@ -398,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UIHandler.showMessage(`${currentProcessingSKU} guardado localmente.`, "Éxito");
             resetCaptureState();
 
-            // 6. Iniciar sincronización
+            // 5. Iniciar sincronización
             SyncHandler.addToSyncQueue(currentProcessingSKU, fileName); // El SyncHandler se encargará de obtener el blob de StorageHandler
 
         } catch (error) {
