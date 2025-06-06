@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const productInfoDiv = document.getElementById('productInfo');
     const currentSkuDisplay = document.getElementById('currentSkuDisplay');
     const productDescriptionDisplay = document.getElementById('productDescriptionDisplay');
-    const upsDisplay = document.getElementById('upsDisplay');
+    const upcDisplay = document.getElementById('upcDisplay');
     const cameraFeed = document.getElementById('cameraFeed');
     const photoPreviewImg = document.getElementById('photoPreview');
     const photoCanvas = document.getElementById('photoCanvas'); // Para procesamiento
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Estado de la Aplicación ---
     let appConfig = {};
-    let productCatalog = []; // Array de objetos { sku, description, ups }
+    let productCatalog = []; // Array de objetos { sku, description, upc }
     let currentProcessingSKU = null;
     let photoBuffer = []; // Para almacenar 1 o 2 fotos temporalmente
     let isTakingSecondPhoto = false;
@@ -284,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     "Pieza ya Fotografiada",
                     `El SKU ${currentProcessingSKU} ya tiene una foto. ¿Desea tomarla de nuevo? Si confirma, la foto anterior será reemplazada.`,
                     async () => { // Confirm callback
-                        UIHandler.displayProductInfo(product.sku, product.description, product.ups);
+                        UIHandler.displayProductInfo(product.sku, product.description, product.upc);
                         startPhotoSession();
                     },
                     () => { // Cancel callback
@@ -293,7 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
                 return;
             }
-            UIHandler.displayProductInfo(product.sku, product.description, product.ups);
+            UIHandler.displayProductInfo(product.sku, product.description, product.upc);
             startPhotoSession();
         } else {
             UIHandler.showProductNotFound(currentProcessingSKU, () => {
