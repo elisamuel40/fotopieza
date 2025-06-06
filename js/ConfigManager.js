@@ -17,12 +17,12 @@ const ConfigManager = (() => {
         photoroomApiKey: '', // Específico para Photoroom si es diferente de cloudApiKey
         enableWatermark: false,
         enableBackgroundRemoval: false,
-        watermarkPosition: 'bottom-right', // 'center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'tile'
+        watermarkPosition: 'center', // 'center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'tile'
         watermarkOpacity: 0.4, // 0.0 a 1.0
         watermarkScale: 0.15, // 0.01 a 1.0 (escala relativa al ancho de la imagen base)
         watermarkDataUrl: null, // DataURL del logo para el watermark
         takeTwoPhotos: false, // Configuración para tomar una o dos fotos
-        thumbnailPosition: 'bottom-right' // Para la segunda foto si takeTwoPhotos es true
+        thumbnailPosition: 'top-right' // Para la segunda foto si takeTwoPhotos es true
         // ... otras configuraciones futuras pueden ir aquí
     };
 
