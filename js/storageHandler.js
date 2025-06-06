@@ -116,6 +116,17 @@ const StorageHandler = (() => {
     }
 
     /**
+     * Alias sencillo para guardar una foto con la firma esperada por app.js.
+     * @param {string} sku - SKU de la pieza.
+     * @param {string} filename - Nombre de archivo (no utilizado actualmente).
+     * @param {Blob} photoBlob - Imagen a almacenar.
+     * @returns {Promise<string>} Promesa con el SKU guardado.
+     */
+    async function savePhoto(sku, filename, photoBlob) {
+        return savePhotoRecord({ sku, photoBlob });
+    }
+
+    /**
      * Obtiene un registro de foto por su SKU.
      * @param {string} sku - El SKU a buscar.
      * @returns {Promise<object|undefined>} Promesa que se resuelve con el registro o undefined si no se encuentra.
@@ -327,6 +338,7 @@ const StorageHandler = (() => {
     // Exponer la interfaz pública del módulo
     return {
         initStorage,
+        savePhoto,
         savePhotoRecord,
         getPhotoRecord,
         getPendingPhotos,

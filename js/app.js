@@ -443,8 +443,12 @@ document.addEventListener('DOMContentLoaded', () => {
             () => { // Confirm
                 resetCaptureState();
                 UIHandler.focusBarcodeScanner();
-            }
+            },
+            null,
+            true
         );
+        // Ajustar texto del botón de confirmación para mayor claridad
+        messageModalConfirmBtn.textContent = 'Sí, Cancelar';
     }
 
     function handleSkipPiece() {
