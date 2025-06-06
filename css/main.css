@@ -1,0 +1,270 @@
+/* main.css */
+
+/* --- Variables Globales (Opcional) --- */
+:root {
+    --primary-color: #0d6efd; /* Color primario de Bootstrap por defecto */
+    --secondary-color: #6c757d; /* Color secundario de Bootstrap */
+    --dark-color: #343a40; /* Color oscuro (usado en el header) */
+    --light-color: #f8f9fa; /* Color claro */
+    --danger-color: #dc3545;
+    --success-color: #198754;
+    --warning-color: #ffc107;
+    --info-color: #0dcaf0;
+    --text-color: #212529;
+    --body-bg: #f0f2f5; /* Un gris muy claro para el fondo del body */
+}
+
+/* --- Estilos Generales del Body --- */
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+    background-color: var(--body-bg);
+    color: var(--text-color);
+    margin: 0;
+    padding: 0;
+    /* Para evitar que el input del escáner cause scroll si accidentalmente se hace visible */
+    overflow-x: hidden;
+}
+
+/* --- Header --- */
+header {
+    background-color: var(--dark-color); /* Coincide con el theme-color del manifest */
+    color: white;
+    padding: 1rem;
+    text-align: center;
+    position: sticky; /* Opcional: para que quede fijo arriba */
+    top: 0;
+    z-index: 1000;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+/* --- Main Content --- */
+main.container-fluid {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+/* --- Tarjetas (Cards) --- */
+.card {
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.card-header {
+    font-weight: bold;
+}
+
+/* --- Formularios y Controles --- */
+.form-label {
+    margin-bottom: 0.3rem;
+    font-weight: 500;
+}
+
+.form-control, .form-select {
+    margin-bottom: 0.5rem; /* Espacio debajo de inputs */
+}
+
+/* --- Sección de Captura --- */
+#cameraArea {
+    background-color: #000; /* Fondo oscuro para el área de la cámara */
+    border-radius: 0.25rem;
+    overflow: hidden; /* Para que el video no se salga si tiene aspect ratio diferente */
+    position: relative; /* Para el placeholder o mensajes encima */
+    min-height: 250px; /* Altura mínima para que no colapse */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#cameraFeed {
+    max-width: 100%;
+    max-height: 400px; /* Limitar altura máxima del feed de video */
+    display: block; /* Para evitar espacio extra debajo si es inline */
+    background-color: #111;
+}
+
+#photoPreview {
+    max-width: 100%;
+    max-height: 400px; /* Limitar altura máxima */
+    display: block;
+    object-fit: contain; /* Para que la imagen se ajuste sin recortarse */
+}
+
+#photoInstructions {
+    font-style: italic;
+    color: var(--secondary-color);
+}
+
+#photoCounter {
+    font-size: 0.9em;
+    font-weight: normal;
+}
+
+/* --- Información del Producto --- */
+#productInfo h4 {
+    font-size: 1.2rem;
+    color: var(--primary-color);
+}
+#productInfo p {
+    margin-bottom: 0.25rem;
+}
+#currentSkuDisplay {
+    font-weight: bold;
+}
+
+
+/* --- Listas de SKUs --- */
+.list-group-item {
+    font-size: 0.9rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.list-group-item img.float-end { /* Para el thumbnail en la lista de fotografiados */
+    max-height: 30px;
+    margin-left: 10px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+#pendingSkuList .list-group-item,
+#photographedSkuList .list-group-item {
+    cursor: default; /* Si no son clickeables */
+}
+
+/* Scroll para las listas si exceden la altura */
+.overflow-auto {
+    overflow-y: auto;
+}
+
+
+/* --- Estado de Conexión y Sincronización --- */
+#connectionStatus.bg-success {
+    background-color: var(--success-color) !important;
+}
+#connectionStatus.bg-danger {
+    background-color: var(--danger-color) !important;
+}
+
+#syncStatus {
+    font-size: 0.85em;
+    color: var(--secondary-color);
+}
+
+/* --- Barra de Progreso --- */
+.progress {
+    height: 1.5rem; /* Hacerla un poco más alta */
+    font-size: 0.85rem;
+}
+#overallProgress {
+    font-weight: bold;
+}
+
+/* --- Botones --- */
+.btn {
+    margin-right: 0.25rem; /* Pequeño espacio entre botones en un btn-group */
+    margin-bottom: 0.5rem; /* Espacio si los botones se apilan */
+}
+/* Hacer los botones de acción principal un poco más grandes */
+#takePhotoBtn, #confirmPhotoBtn {
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+}
+
+
+/* --- Footer --- */
+footer {
+    border-top: 1px solid #dee2e6;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+/* --- Utilidades --- */
+.hidden {
+    display: none !important;
+}
+
+/* --- Loader/Spinner (simple) --- */
+#loadingOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 2000; /* Por encima de todo */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    font-size: 1.2rem;
+}
+#loadingOverlay .spinner-border { /* Estilo para el spinner de Bootstrap si se usa */
+    width: 3rem;
+    height: 3rem;
+}
+#loadingMessage {
+    margin-left: 1rem;
+}
+
+
+/* --- Estilos específicos para el input de escáner (ya está oculto en HTML) --- */
+/* #barcodeScannerInput {
+    opacity: 0;
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+} */
+
+
+/* --- Media Queries para responsividad (Bootstrap ya maneja mucho) --- */
+@media (max-width: 768px) {
+    header h1 {
+        font-size: 1.25rem;
+    }
+    .btn-group.w-100 .btn {
+      /* En móviles, si los botones en un grupo se apilan, darles ancho completo */
+      /* Bootstrap puede manejar esto con d-grid o flex, pero es una opción */
+      /* flex-grow: 1; */
+    }
+}
+
+@media (max-width: 576px) {
+    /* Ajustes más finos para pantallas muy pequeñas si es necesario */
+    .card-body {
+        padding: 0.75rem;
+    }
+    .list-group-item {
+        font-size: 0.85rem;
+    }
+}
+
+/* Clases para estados visuales que podría manejar uiHandler.js */
+.sku-item-pending {
+    /* Estilo para items pendientes si se quiere diferenciar más */
+}
+.sku-item-photographed {
+    /* background-color: #e9f5e9 !important; */ /* Un verde muy claro */
+    /* color: var(--success-color) !important; */
+}
+.sku-item-error {
+    background-color: #f8d7da !important; /* Rojo claro de Bootstrap para errores */
+    color: #721c24 !important;
+}
+
+/* Para el input de API key de Photoroom y otros condicionales */
+/* (la visibilidad se maneja por JS, pero podrías añadir transiciones) */
+#photoroomApiKeySection, #cloudApiServiceKeySection, #ftpConfigSection {
+    /* transition: opacity 0.3s ease-in-out; */ /* Ejemplo de transición */
+}
+
+/* Estilo para la vista previa del watermark */
+#watermarkPreview {
+    border: 1px dashed #ccc;
+    padding: 5px;
+    background-color: #f9f9f9;
+}

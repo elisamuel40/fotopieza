@@ -1,0 +1,546 @@
+// app.js - Controlador Principal de la Aplicación
+
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Referencias a Elementos del DOM ---
+    // Configuración
+    const csvFileInput = document.getElementById('csvFile');
+    const csvStatusDiv = document.getElementById('csvStatus');
+    const cloudServiceSelect = document.getElementById('cloudService');
+    const cloudApiServiceKeySection = document.getElementById('cloudApiServiceKeySection');
+    const cloudApiKeyInput = document.getElementById('cloudApiKey');
+    const ftpConfigSection = document.getElementById('ftpConfigSection');
+    const ftpHostInput = document.getElementById('ftpHost');
+    const ftpUserInput = document.getElementById('ftpUser');
+    const ftpPasswordInput = document.getElementById('ftpPassword');
+    const selectedServiceStatusDiv = document.getElementById('selectedServiceStatus');
+    const watermarkFileInput = document.getElementById('watermarkFile');
+    const watermarkPreviewImg = document.getElementById('watermarkPreview');
+    const enableBgRemovalCheckbox = document.getElementById('enableBackgroundRemoval');
+    const photoroomApiKeySection = document.getElementById('photoroomApiKeySection');
+    const photoroomApiKeyInput = document.getElementById('photoroomApiKey');
+    const enableWatermarkCheckbox = document.getElementById('enableWatermark');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+    // Captura
+    const barcodeScannerInput = document.getElementById('barcodeScannerInput');
+    const captureSection = document.getElementById('captureSection');
+    const productInfoDiv = document.getElementById('productInfo');
+    const currentSkuDisplay = document.getElementById('currentSkuDisplay');
+    const productDescriptionDisplay = document.getElementById('productDescriptionDisplay');
+    const upsDisplay = document.getElementById('upsDisplay');
+    const cameraFeed = document.getElementById('cameraFeed');
+    const photoPreviewImg = document.getElementById('photoPreview');
+    const photoCanvas = document.getElementById('photoCanvas'); // Para procesamiento
+    const takePhotoBtn = document.getElementById('takePhotoBtn');
+    const photoCounterSpan = document.getElementById('photoCounter');
+    const confirmPhotoBtn = document.getElementById('confirmPhotoBtn');
+    const retakePhotoBtn = document.getElementById('retakePhotoBtn');
+    const cancelPieceBtn = document.getElementById('cancelPieceBtn');
+    const skipPieceBtn = document.getElementById('skipPieceBtn');
+    const photoInstructionsDiv = document.getElementById('photoInstructions');
+
+
+    // Estado y Listas
+    const connectionStatusSpan = document.getElementById('connectionStatus');
+    const forceSyncBtn = document.getElementById('forceSyncBtn');
+    const syncStatusDiv = document.getElementById('syncStatus');
+    const overallProgressBar = document.getElementById('overallProgress');
+    const progressCountsDiv = document.getElementById('progressCounts');
+    const photographedCountSpan = document.getElementById('photographedCount');
+    const totalSkuCountSpan = document.getElementById('totalSkuCount');
+    const pendingSkuListDiv = document.getElementById('pendingSkuList');
+    const photographedSkuListDiv = document.getElementById('photographedSkuList');
+    const pendingCountDisplay = document.getElementById('pendingCountDisplay');
+    const photographedCountDisplay = document.getElementById('photographedCountDisplay');
+
+
+    // Modal
+    const messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
+    const messageModalLabel = document.getElementById('messageModalLabel');
+    const messageModalBody = document.getElementById('messageModalBody');
+    const messageModalConfirmBtn = document.getElementById('messageModalConfirmBtn');
+
+    // --- Estado de la Aplicación ---
+    let appConfig = {};
+    let productCatalog = []; // Array de objetos { sku, description, ups }
+    let currentProcessingSKU = null;
+    let photoBuffer = []; // Para almacenar 1 o 2 fotos temporalmente
+    let isTakingSecondPhoto = false;
+    let photographedSKUs = new Set(); // SKUs con fotos guardadas
+    let pendingSKUs = new Set(); // SKUs del CSV que faltan
+
+    // --- Inicialización de Módulos (se asumirá que estos objetos/módulos existen globalmente o se importan) ---
+    // Estos objetos tendrán métodos como .init(), .loadSettings(), .savePhoto(), etc.
+    // const ConfigManager = window.ConfigManager; // Ejemplo si estuvieran en el scope global
+    // const CameraHandler = window.CameraHandler;
+    // const StorageHandler = window.StorageHandler;
+    // ... y así sucesivamente. Por ahora, definiremos funciones placeholder o interacciones directas.
+
+    /**
+     * Inicializa la aplicación: carga configuraciones, adjunta listeners.
+     */
+    async function initializeApp() {
+        UIHandler.init();
+        console.log('App inicializando...');
+        UIHandler.showLoading("Cargando configuración...");
+
+        // 1. Cargar Configuración
+        appConfig = await ConfigManager.loadSettings();
+        UIHandler.applySettingsToUI(appConfig);
+        UIHandler.updateCloudServiceUI(appConfig.cloudService); // Actualiza visibilidad de API keys/FTP
+        UIHandler.updatePhotoroomUI(appConfig.enableBackgroundRemoval); // Actualiza visibilidad de API key
+
+        // 2. Cargar datos del CSV si ya existen en storage
+        const storedCatalog = await StorageHandler.getCSVData();
+        if (storedCatalog && storedCatalog.length > 0) {
+            productCatalog = storedCatalog;
+            await processLoadedCatalog(); // Carga listas y actualiza UI
+            UIHandler.setCSVStatus(true, productCatalog.length);
+            UIHandler.showCaptureSection();
+        } else {
+            UIHandler.setCSVStatus(false, 0);
+        }
+        console.log("Verificando para CameraHandler.init:");
+        console.log("cameraFeed:", cameraFeed); // Debería ser un objeto HTMLVideoElement
+        console.log("photoCanvas:", photoCanvas); // Debería ser un objeto HTMLCanvasElement
+        console.log("typeof handlePhotoTaken:", typeof handlePhotoTaken); // Debería ser "function"
+        // 3. Inicializar manejadores
+        CameraHandler.init(cameraFeed, photoCanvas, handlePhotoTaken);
+        BarcodeScannerHandler.init(barcodeScannerInput, handleBarcodeScanned); // Pasa callback
+        SyncHandler.init(appConfig, UIHandler.updateSyncStatus); // Pasa config y callback de UI
+
+        // 4. Adjuntar Event Listeners Principales
+        setupEventListeners();
+
+        // 5. Estado de conexión
+        updateNetworkStatus();
+        window.addEventListener('online', updateNetworkStatus);
+        window.addEventListener('offline', updateNetworkStatus);
+
+        // 6. Intentar sincronización inicial si hay conexión y fotos pendientes
+        if (navigator.onLine) {
+            SyncHandler.startAutoSync();
+        }
+
+        UIHandler.hideLoading();
+        UIHandler.focusBarcodeScanner(); // Dar foco al input oculto para el escáner
+        console.log('App lista.');
+        // --- REGISTRO DEL SERVICE WORKER ---
+        // Se registra después de que la app principal está inicializada
+        // para no bloquear la carga inicial si el SW tiene problemas.
+        registerServiceWorker();
+    }
+
+    /**
+     * Configura los event listeners para los elementos de la UI.
+     */
+    function setupEventListeners() {
+        csvFileInput.addEventListener('change', handleCSVFileSelect);
+        cloudServiceSelect.addEventListener('change', handleCloudServiceChange);
+        enableBgRemovalCheckbox.addEventListener('change', handleBackgroundRemovalToggle);
+        enableWatermarkCheckbox.addEventListener('change', handleWatermarkToggle);
+        watermarkFileInput.addEventListener('change', handleWatermarkFileSelect);
+        saveSettingsBtn.addEventListener('click', saveCurrentSettings);
+
+        takePhotoBtn.addEventListener('click', () => CameraHandler.takePhoto());
+        confirmPhotoBtn.addEventListener('click', handleConfirmAndSavePhoto);
+        retakePhotoBtn.addEventListener('click', handleRetakePhoto);
+        cancelPieceBtn.addEventListener('click', handleCancelPiece);
+        skipPieceBtn.addEventListener('click', handleSkipPiece);
+
+        forceSyncBtn.addEventListener('click', () => SyncHandler.forceSyncNow());
+
+        // Listeners para los inputs de API keys/FTP
+        [cloudApiKeyInput, photoroomApiKeyInput, ftpHostInput, ftpUserInput, ftpPasswordInput].forEach(input => {
+            input.addEventListener('change', (e) => {
+                // Actualiza appConfig directamente o llama a una función que lo haga.
+                // Esto es para que al guardar, se guarden los valores más recientes.
+                // Se podría hacer más granular, pero para el ejemplo es suficiente.
+                console.log(`Input ${e.target.id} cambiado a: ${e.target.value}`);
+            });
+        });
+    }
+
+    // --- MANEJO DE CONFIGURACIÓN ---
+    async function saveCurrentSettings() {
+        UIHandler.showLoading("Guardando configuración...");
+        appConfig.cloudService = cloudServiceSelect.value;
+        appConfig.cloudApiKey = cloudApiKeyInput.value.trim();
+        appConfig.ftpConfig = {
+            host: ftpHostInput.value.trim(),
+            user: ftpUserInput.value.trim(),
+            pass: ftpPasswordInput.value // No trim passwords
+        };
+        appConfig.enableBackgroundRemoval = enableBgRemovalCheckbox.checked;
+        appConfig.photoroomApiKey = photoroomApiKeyInput.value.trim();
+        appConfig.enableWatermark = enableWatermarkCheckbox.checked;
+        // El watermark file (logo) se maneja en handleWatermarkFileSelect
+
+        await ConfigManager.saveSettings(appConfig);
+        SyncHandler.updateConfig(appConfig); // Notificar al sync handler de cambios
+        UIHandler.applySettingsToUI(appConfig); // Refrescar UI con lo guardado
+        UIHandler.hideLoading();
+        UIHandler.showMessage("Configuración Guardada", "Éxito");
+    }
+
+    function handleCloudServiceChange() {
+        const selectedService = cloudServiceSelect.value;
+        UIHandler.updateCloudServiceUI(selectedService);
+    }
+
+    function handleBackgroundRemovalToggle() {
+        UIHandler.updatePhotoroomUI(enableBgRemovalCheckbox.checked);
+    }
+    function handleWatermarkToggle() {
+        // Podría usarse para mostrar/ocultar preview o controles relacionados si es necesario
+        console.log("Watermark Toggled:", enableWatermarkCheckbox.checked);
+    }
+
+    async function handleWatermarkFileSelect(event) {
+        const file = event.target.files[0];
+        if (file) {
+            try {
+                const watermarkDataUrl = await Utils.readFileAsDataURL(file);
+                appConfig.watermarkDataUrl = watermarkDataUrl; // Guardar como Data URL para persistencia fácil
+                await ConfigManager.saveSettings(appConfig); // Guardar inmediatamente
+                UIHandler.setWatermarkPreview(watermarkDataUrl);
+                UIHandler.showMessage("Logo para watermark cargado.", "Info");
+            } catch (error) {
+                console.error("Error al cargar watermark:", error);
+                UIHandler.showError("Error al cargar el logo para watermark.");
+                UIHandler.setWatermarkPreview(null); // Limpiar preview
+            }
+        }
+    }
+
+    // --- MANEJO DE CSV ---
+    async function handleCSVFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        UIHandler.showLoading("Procesando CSV...");
+        try {
+            productCatalog = await CSVParser.parseCSVFile(file);
+            if (productCatalog && productCatalog.length > 0) {
+                CSVParser.loadCSVToMemory(productCatalog);
+                await StorageHandler.saveCSVData(productCatalog); // Guardar en IndexedDB
+                await processLoadedCatalog();
+                UIHandler.setCSVStatus(true, productCatalog.length);
+                UIHandler.showCaptureSection();
+                UIHandler.focusBarcodeScanner();
+            } else {
+                UIHandler.setCSVStatus(false, 0);
+                UIHandler.showError("El archivo CSV está vacío o no tiene el formato esperado.");
+            }
+        } catch (error) {
+            console.error("Error al procesar CSV:", error);
+            UIHandler.showError(`Error al procesar CSV: ${error.message}`);
+            UIHandler.setCSVStatus(false, 0);
+        } finally {
+            UIHandler.hideLoading();
+        }
+    }
+
+    async function processLoadedCatalog() {
+        // Cargar SKUs ya fotografiados desde StorageHandler
+        const storedPhotographed = await StorageHandler.getAllPhotographedSKUs();
+        photographedSKUs = new Set(storedPhotographed);
+
+        pendingSKUs.clear();
+        productCatalog.forEach(p => {
+            if (!photographedSKUs.has(p.sku)) {
+                pendingSKUs.add(p.sku);
+            }
+        });
+
+        UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
+        UIHandler.updateProgress(photographedSKUs.size, productCatalog.length);
+    }
+
+
+    // --- MANEJO DE ESCÁNER DE CÓDIGO DE BARRAS ---
+    async function handleBarcodeScanned(scannedSku) {
+        if (!productCatalog || productCatalog.length === 0) {
+            UIHandler.showError("Cargue primero el archivo CSV del catálogo.");
+            UIHandler.focusBarcodeScanner();
+            return;
+        }
+        if (currentProcessingSKU) {
+            UIHandler.showMessage("Ya hay una pieza en proceso. Cancele o confirme la actual.", "Advertencia");
+            UIHandler.focusBarcodeScanner();
+            return;
+        }
+
+        console.log("SKU Escaneado:", scannedSku);
+        currentProcessingSKU = scannedSku.trim().toUpperCase(); // Normalizar SKU
+
+        const product = CSVParser.findByCode(currentProcessingSKU);
+
+
+        if (product) {
+            if (photographedSKUs.has(currentProcessingSKU)) {
+                UIHandler.showMessageModal(
+                    "Pieza ya Fotografiada",
+                    `El SKU ${currentProcessingSKU} ya tiene una foto. ¿Desea tomarla de nuevo? Si confirma, la foto anterior será reemplazada.`,
+                    async () => { // Confirm callback
+                        UIHandler.displayProductInfo(product.sku, product.description, product.ups);
+                        startPhotoSession();
+                    },
+                    () => { // Cancel callback
+                        resetCaptureState();
+                    }
+                );
+                return;
+            }
+            UIHandler.displayProductInfo(product.sku, product.description, product.ups);
+            startPhotoSession();
+        } else {
+            UIHandler.showProductNotFound(currentProcessingSKU, () => {
+                // Callback para "Continuar de todas formas"
+                UIHandler.displayProductInfo(currentProcessingSKU, "DESCRIPCIÓN DESCONOCIDA", "");
+                startPhotoSession();
+            }, () => {
+                // Callback para "Omitir" (implícito al cerrar el modal o si se implementa un botón)
+                resetCaptureState();
+            });
+        }
+        UIHandler.focusBarcodeScanner();
+    }
+
+    // --- MANEJO DE CAPTURA DE FOTOS ---
+    function startPhotoSession() {
+        photoBuffer = [];
+        isTakingSecondPhoto = false;
+        CameraHandler.startCamera()
+            .then(() => {
+                UIHandler.showCameraView(true);
+                UIHandler.setTakePhotoButtonState(true, 1); // Tomar foto 1
+                UIHandler.setPhotoInstructions("Tome la primera foto de la pieza.");
+            })
+            .catch(error => {
+                console.error("Error al iniciar cámara:", error);
+                UIHandler.showError("No se pudo acceder a la cámara. Verifique permisos.");
+                resetCaptureState();
+            });
+    }
+
+    function handlePhotoTaken(imageDataUrl) {
+        photoBuffer.push(imageDataUrl);
+        UIHandler.setPhotoPreview(imageDataUrl); // Mostrar la última foto tomada
+        UIHandler.setTakePhotoButtonState(false); // Ocultar botón "Tomar foto"
+
+        const photosToTake = appConfig.takeTwoPhotos ? 2 : 1; // Suponiendo que appConfig tiene esta opción
+
+        if (photoBuffer.length < photosToTake) {
+            isTakingSecondPhoto = true;
+            UIHandler.setTakePhotoButtonState(true, 2); // Preparar para tomar foto 2
+            UIHandler.setPhotoInstructions("Tome la segunda foto (miniatura).");
+            UIHandler.setRetakeCancelButtonState(true, false); // Mostrar retomar, ocultar confirmar
+        } else {
+            // Se han tomado todas las fotos necesarias
+            CameraHandler.stopCamera();
+            UIHandler.showCameraView(false); // Ocultar video, mostrar preview final (se procesará)
+            UIHandler.setConfirmButtonState(true);
+            UIHandler.setRetakeCancelButtonState(true, true); // Mostrar retomar y cancelar
+            UIHandler.setPhotoInstructions("Revise la(s) foto(s). Confirme o retome.");
+            // Aquí se podría mostrar un preview combinado si son dos fotos, antes de procesar
+            // Por ahora, solo muestra la última
+        }
+    }
+
+    async function handleConfirmAndSavePhoto() {
+        if (!currentProcessingSKU || photoBuffer.length === 0) {
+            UIHandler.showError("No hay foto para guardar o SKU definido.");
+            return;
+        }
+
+        UIHandler.showLoading("Procesando y guardando foto...");
+        try {
+            let finalImageBlob;
+            let firstImage = photoBuffer[0];
+            let secondImage = photoBuffer.length > 1 ? photoBuffer[1] : null;
+
+            // 1. Combinar si hay dos fotos
+            if (secondImage && appConfig.takeTwoPhotos) { // takeTwoPhotos debe ser una config
+                firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'bottom-right');
+            }
+
+            // 2. Remover fondo si está activado
+            if (appConfig.enableBackgroundRemoval && appConfig.photoroomApiKey) {
+                // PhotoEditor.removeBackground debe devolver un blob o dataURL
+                firstImage = await PhotoEditor.removeBackground(firstImage, appConfig.photoroomApiKey);
+            }
+
+            // 3. Aplicar watermark si está activado
+            if (appConfig.enableWatermark && appConfig.watermarkDataUrl) {
+                firstImage = await PhotoEditor.applyWatermark(firstImage, appConfig.watermarkDataUrl, appConfig.watermarkPosition || 'center');
+            }
+
+            // Convertir la imagen final (que podría ser dataURL) a Blob para guardar
+            finalImageBlob = await Utils.dataURLtoBlob(firstImage);
+
+            // 4. Guardar en IndexedDB
+            const fileName = `${currentProcessingSKU}.jpg`;
+            await StorageHandler.savePhoto(currentProcessingSKU, fileName, finalImageBlob);
+
+            // 5. Actualizar estado y UI
+            photographedSKUs.add(currentProcessingSKU);
+            pendingSKUs.delete(currentProcessingSKU); // Remover de pendientes
+
+            UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
+            UIHandler.updateProgress(photographedSKUs.size, productCatalog.length);
+            UIHandler.addPhotoToPhotographedList(currentProcessingSKU, CSVParser.findProduct(productCatalog, currentProcessingSKU)?.description, firstImage); // firstImage es el preview
+
+            UIHandler.showMessage(`${currentProcessingSKU} guardado localmente.`, "Éxito");
+            resetCaptureState();
+
+            // 6. Iniciar sincronización
+            SyncHandler.addToSyncQueue(currentProcessingSKU, fileName); // El SyncHandler se encargará de obtener el blob de StorageHandler
+
+        } catch (error) {
+            console.error("Error al procesar/guardar foto:", error);
+            UIHandler.showError(`Error al guardar: ${error.message}`);
+        } finally {
+            UIHandler.hideLoading();
+            UIHandler.focusBarcodeScanner();
+        }
+    }
+
+    function handleRetakePhoto() {
+        if (photoBuffer.length > 0) {
+            if (isTakingSecondPhoto) { // Si estaba por tomar la segunda y quiere retomar la primera
+                photoBuffer.pop(); // Elimina la primera (si solo hay una) o la segunda si ya se tomó.
+                                   // Este flujo necesita ser más preciso según la UX deseada.
+                                   // Para simplificar, si hay 2, retoma la 2da. Si hay 1, retoma la 1ra.
+                if (photoBuffer.length === 1 && (appConfig.takeTwoPhotos)) { // Si había 2, ahora hay 1. Retoma la 2da
+                    isTakingSecondPhoto = true; // Sigue en modo de tomar la segunda
+                    UIHandler.setPhotoPreview(photoBuffer[0]); // Muestra la primera
+                } else { // Si solo había 1, o si no son 2 fotos, retoma la primera
+                    photoBuffer = [];
+                    isTakingSecondPhoto = false;
+                }
+
+            } else { // Estaba revisando la foto final (1 o 2) y quiere retomar todo
+                photoBuffer = [];
+                isTakingSecondPhoto = false;
+            }
+        }
+        // Reiniciar la cámara para el SKU actual
+        CameraHandler.stopCamera(); // Asegurarse que esté detenida
+        startPhotoSession(); // Reinicia el proceso de foto para currentProcessingSKU
+        UIHandler.setConfirmButtonState(false);
+        UIHandler.setRetakeCancelButtonState(true, true); // Puede cancelar o retomar
+    }
+
+    function handleCancelPiece() {
+        UIHandler.showMessageModal(
+            "Cancelar Pieza",
+            `¿Está seguro que desea cancelar la captura para ${currentProcessingSKU || 'la pieza actual'}? Las fotos no guardadas se perderán.`,
+            () => { // Confirm
+                resetCaptureState();
+                UIHandler.focusBarcodeScanner();
+            }
+        );
+    }
+
+    function handleSkipPiece() {
+        // Esto se usa cuando el SKU no se encuentra y el usuario decide omitirlo.
+        // O si el usuario quiere marcar un SKU del CSV como "omitido" sin foto.
+        if (currentProcessingSKU) {
+            UIHandler.showMessageModal(
+                "Omitir Pieza",
+                `¿Marcar ${currentProcessingSKU} como omitido (sin foto)?`,
+                async () => {
+                    // Opcionalmente, guardar este SKU en una lista de "omitidos" si se quiere diferenciar
+                    // de los "pendientes" o "fotografiados". Por ahora, solo lo limpia.
+                    console.log(`Pieza ${currentProcessingSKU} omitida.`);
+                    await StorageHandler.markAsSkipped(currentProcessingSKU); // Implementar en StorageHandler
+                    // Actualizar listas para reflejar el "omitido" si es necesario en UI.
+                    // Por simplicidad, lo tratamos como si no se procesara.
+                    resetCaptureState();
+                    UIHandler.focusBarcodeScanner();
+                }
+            );
+        } else {
+            UIHandler.showMessage("No hay pieza activa para omitir.", "Info");
+        }
+    }
+
+    function resetCaptureState() {
+        CameraHandler.stopCamera();
+        UIHandler.showCameraView(false);
+        UIHandler.resetCaptureUI();
+        currentProcessingSKU = null;
+        photoBuffer = [];
+        isTakingSecondPhoto = false;
+        barcodeScannerInput.value = ""; // Limpiar el input del escáner por si acaso
+    }
+
+
+    // --- ESTADO DE CONEXIÓN Y SINCRONIZACIÓN ---
+    function updateNetworkStatus() {
+        const online = navigator.onLine;
+        UIHandler.setConnectionStatus(online);
+        if (online) {
+            console.log("Sistema Online. Iniciando sincronización automática si hay pendientes.");
+            SyncHandler.startAutoSync(); // Intentará sincronizar lo pendiente
+        } else {
+            console.log("Sistema Offline.");
+            // SyncHandler podría tener un método para pausar, si es necesario.
+        }
+    }
+
+    /**
+     * Registra el Service Worker.
+     */
+    function registerServiceWorker() {
+        if ('serviceWorker' in navigator) {
+            // Usar window.load es una buena práctica para no retrasar la carga inicial
+            // de la página, pero si la app ya está interactiva después de initializeApp,
+            // está bien registrarlo aquí.
+            window.addEventListener('load', () => { // Opcional: podrías quitar window.addEventListener('load') si ya estás en DOMContentLoaded y quieres que se registre antes
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registrado con éxito con scope:', registration.scope);
+
+                        // Opcional: Lógica para manejar actualizaciones del Service Worker
+                        registration.onupdatefound = () => {
+                            const installingWorker = registration.installing;
+                            if (installingWorker == null) {
+                                return;
+                            }
+                            installingWorker.onstatechange = () => {
+                                if (installingWorker.state === 'installed') {
+                                    if (navigator.serviceWorker.controller) {
+                                        // Hay un SW antiguo controlando la página.
+                                        // Se ha encontrado un nuevo SW y está listo para tomar el control.
+                                        // Puedes notificar al usuario para que recargue y obtenga la nueva versión.
+                                        console.log('Nuevo contenido disponible, por favor recargue.');
+                                        // UIHandler.showUpdateNotification(() => {
+                                        //     installingWorker.postMessage({ type: 'SKIP_WAITING' });
+                                        // });
+                                    } else {
+                                        // Es la primera vez que se instala el SW.
+                                        console.log('Contenido cacheado para uso offline.');
+                                    }
+                                }
+                            };
+                        };
+                    })
+                    .catch(error => {
+                        console.error('Fallo en el registro del ServiceWorker:', error);
+                    });
+            });
+        } else {
+            console.log('Service Worker no soportado en este navegador.');
+        }
+    }
+
+    // --- Inicializar la App ---
+    initializeApp();
+
+}); // Fin DOMContentLoaded
+
+// NOTA: UIHandler, ConfigManager, CameraHandler, StorageHandler, SyncHandler, CSVParser, PhotoEditor, BarcodeScannerHandler y Utils
+// son objetos/módulos que se espera existan y tengan los métodos invocados.
+// Su implementación se hará en archivos separados.

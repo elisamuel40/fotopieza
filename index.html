@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#333333">
+    <title>Captura de Piezas - Almacén</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN"
+          crossorigin="anonymous">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/main.css">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Favicon (ejemplo, reemplaza con tus íconos) -->
+    <link rel="icon" href="assets/icons/icon-48x48.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192x192.png">
+    <!-- Puedes añadir más tamaños si es necesario para diferentes dispositivos Apple -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <!-- o 'default', 'black' -->
+    <meta name="apple-mobile-web-app-title" content="Captura Piezas">
+
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="bg-dark text-white p-3 text-center">
+        <h1>Captura Fotográfica de Piezas</h1>
+    </header>
+
+    <main class="container-fluid mt-3">
+        <!-- Hidden input para el escáner HID -->
+        <input type="text" id="barcodeScannerInput" style="opacity:0; position:absolute; left:-9999px;" aria-label="Entrada de código de barras">
+
+        <!-- Sección de Configuración Inicial y Estado -->
+        <section id="configSection" class="card mb-3">
+            <div class="card-header">
+                Configuración y Carga Inicial
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="csvFile" class="form-label">1. Cargar Listado (CSV):</label>
+                        <input class="form-control" type="file" id="csvFile" accept=".csv">
+                        <div id="csvStatus" class="form-text">Status: No cargado. Columnas: SKU, Descripción, UPS.</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="cloudService" class="form-label">2. Servicio de Sincronización:</label>
+                        <select class="form-select" id="cloudService">
+                            <option value="none" selected>Ninguno (Solo Local)</option>
+                            <option value="gdrive">Google Drive</option>
+                            <option value="dropbox">Dropbox</option>
+                            <option value="ftp">FTP</option>
+                        </select>
+                        <div id="cloudApiServiceKeySection" class="mt-2" style="display: none;">
+                             <label for="cloudApiKey" class="form-label">Token/Clave API:</label>
+                             <input type="text" class="form-control" id="cloudApiKey" placeholder="Ingresa tu API Key/Token">
+                        </div>
+                         <div id="ftpConfigSection" class="mt-2" style="display: none;">
+                            <input type="text" class="form-control mb-1" id="ftpHost" placeholder="Host FTP">
+                            <input type="text" class="form-control mb-1" id="ftpUser" placeholder="Usuario FTP">
+                            <input type="password" class="form-control" id="ftpPassword" placeholder="Contraseña FTP">
+                        </div>
+                        <div id="selectedServiceStatus" class="form-text">Servicio actual: Ninguno.</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="watermarkFile" class="form-label">3. Logo Watermark (Opcional):</label>
+                        <input class="form-control" type="file" id="watermarkFile" accept="image/png, image/jpeg">
+                        <img id="watermarkPreview" src="#" alt="Vista previa del watermark" class="mt-2" style="max-height: 50px; display: none;">
+                    </div>
+                    <div class="col-md-6 mb-3 align-self-center">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="enableBackgroundRemoval">
+                            <label class="form-check-label" for="enableBackgroundRemoval">Remover Fondo (API Photoroom)</label>
+                        </div>
+                         <div id="photoroomApiKeySection" class="mt-2" style="display: none;">
+                             <label for="photoroomApiKey" class="form-label">Photoroom API Key:</label>
+                             <input type="text" class="form-control" id="photoroomApiKey" placeholder="Ingresa tu API Key de Photoroom">
+                        </div>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="enableWatermark">
+                            <label class="form-check-label" for="enableWatermark">Activar Watermark</label>
+                        </div>
+                    </div>
+                </div>
+                <button id="saveSettingsBtn" class="btn btn-primary">Guardar Configuración</button>
+            </div>
+        </section>
+
+        <!-- Sección Principal de Captura -->
+        <section id="captureSection" class="card mb-3" style="display: none;"> <!-- Oculta hasta que se cargue CSV -->
+            <div class="card-header">
+                Captura de Fotografía
+            </div>
+            <div class="card-body text-center">
+                <p>Escanee el código de barras de la pieza para comenzar.</p>
+                <div id="productInfo" class="mb-3">
+                    <h4>SKU: <span id="currentSkuDisplay">---</span></h4>
+                    <p>Descripción: <em id="productDescriptionDisplay">Esperando escaneo...</em></p>
+                    <p id="upsDisplay" class="text-muted" style="display:none;">UPS: <span></span></p>
+                </div>
+
+                <div id="cameraArea" class="mb-3">
+                    <video id="cameraFeed" autoplay playsinline muted class="img-fluid border" style="display:none; max-width: 100%; height: auto;"></video>
+                    <img id="photoPreview" src="assets/images/placeholder-image.png" alt="Vista previa" class="img-fluid border" style="max-width: 100%; height: auto;">
+                    <canvas id="photoCanvas" style="display:none;"></canvas> <!-- Para procesar y combinar fotos -->
+                </div>
+
+                <div id="cameraControls" class="btn-group w-100 mb-2" role="group">
+                    <button id="takePhotoBtn" class="btn btn-success" style="display: none;">Tomar Foto <span id="photoCounter"></span></button>
+                    <button id="confirmPhotoBtn" class="btn btn-primary" style="display: none;">Confirmar y Guardar</button>
+                </div>
+                <div id="postCaptureControls" class="btn-group w-100" role="group">
+                     <button id="retakePhotoBtn" class="btn btn-warning" style="display: none;">Retomar Última Foto</button>
+                     <button id="cancelPieceBtn" class="btn btn-danger" style="display: none;">Cancelar Pieza</button>
+                     <button id="skipPieceBtn" class="btn btn-secondary" style="display: none;">Omitir Pieza (No Encontrada)</button>
+                </div>
+                <div id="photoInstructions" class="form-text mt-2"></div>
+
+            </div>
+        </section>
+
+        <!-- Sección de Estado y Listas -->
+        <section id="statusSection" class="card mb-3">
+            <div class="card-header">
+                Estado General y Progreso
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                        Estado Conexión: <span id="connectionStatus" class="badge bg-danger">Offline</span>
+                    </div>
+                    <button id="forceSyncBtn" class="btn btn-info btn-sm">Forzar Sincronización</button>
+                </div>
+                <div id="syncStatus" class="form-text mb-2">Sincronización: Pendiente.</div>
+
+                <div class="progress mb-2" role="progressbar" aria-label="Progreso general" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                    <div id="overallProgress" class="progress-bar" style="width: 0%">0%</div>
+                </div>
+                <div id="progressCounts" class="text-center mb-2"><span id="photographedCount">0</span> de <span id="totalSkuCount">0</span> piezas fotografiadas.</div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5>Pendientes (<span id="pendingCountDisplay">0</span>):</h5>
+                        <div id="pendingSkuList" class="list-group overflow-auto" style="max-height: 200px;">
+                            <!-- Ejemplo: <li class="list-group-item">SKU123 - Descripción de Pieza</li> -->
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h5>Fotografiadas (<span id="photographedCountDisplay">0</span>):</h5>
+                        <div id="photographedSkuList" class="list-group overflow-auto" style="max-height: 200px;">
+                            <!-- Ejemplo: <li class="list-group-item list-group-item-success">SKU456 - Descripción Pieza <img src="path_thumbnail" class="float-end" style="max-height:30px"></li> -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Modal para mensajes -->
+        <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="messageModalLabel">Mensaje</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="messageModalBody">
+                        ...
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        <button type="button" id="messageModalConfirmBtn" class="btn btn-primary" style="display:none;">Confirmar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light text-center text-muted p-3 mt-4">
+        <p>&copy; <span id="currentYear"></span> Almacén de Autopartes PWA. v1.0</p>
+    </footer>
+
+    <!-- Bootstrap JS Bundle (Popper.js included) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"
+            crossorigin="anonymous"></script>
+
+    <!-- External Libraries (si las necesitas directamente) -->
+    <!-- <script src="libs/papaparse.min.js"></script> -->
+
+    <!-- App Logic -->
+    <script src="js/utils.js"></script>
+    <script src="js/ConfigManager.js"></script>
+    <script src="js/storageHandler.js"></script>
+    <script src="js/csvParser.js"></script>
+    <script src="js/cameraHandler.js"></script>
+    <script src="js/photoEditor.js"></script>
+    <script src="js/syncHandler.js"></script>
+    <script src="js/barcodeScannerHandler.js"></script>
+    <script src="js/uiHandler.js"></script>
+    <script src="js/app.js"></script> <!-- app.js al final para que tenga acceso a los otros módulos si es necesario -->
+
+    <script>
+        // Simple script para el año en el footer
+        document.getElementById('currentYear').textContent = new Date().getFullYear();
+    </script>
+</body>
+</html>
