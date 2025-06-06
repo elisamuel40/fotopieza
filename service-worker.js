@@ -17,27 +17,15 @@ const ASSETS_TO_CACHE = [
     'js/cameraHandler.js',
     'js/storageHandler.js',
     'js/syncHandler.js',
-    'js/configManager.js',
+    'js/ConfigManager.js',
     'js/csvParser.js',
     'js/photoEditor.js',
     'js/barcodeScannerHandler.js', // Añadido este
     'js/uiHandler.js',            // Añadido este
     'js/utils.js',                // Añadido este
 
-    // Assets - Íconos principales del manifest (puedes añadir más si es necesario)
-    'assets/icons/icon-72x72.png',
-    'assets/icons/icon-96x96.png',
-    'assets/icons/icon-128x128.png',
-    'assets/icons/icon-144x144.png',
-    'assets/icons/icon-152x152.png',
-    'assets/icons/icon-192x192.png',
-    'assets/icons/icon-384x384.png',
-    'assets/icons/icon-512x512.png',
-    'assets/icons/maskable_icon.png',
-
     // Assets - Imágenes placeholder u otras importantes
-    'assets/images/placeholder-image.png',
-    'assets/images/watermark-default.png', // Si tienes uno por defecto
+    'assets/images/placeholder-image.png'
 
     // Opcional: Bibliotecas de terceros si no usas CDN y están locales
     // 'libs/papaparse.min.js',
