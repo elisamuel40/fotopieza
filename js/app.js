@@ -393,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
             UIHandler.updateProgress(photographedSKUs.size, productCatalog.length);
-            UIHandler.addPhotoToPhotographedList(currentProcessingSKU, CSVParser.findProduct(productCatalog, currentProcessingSKU)?.description, firstImage); // firstImage es el preview
+            UIHandler.addPhotoToPhotographedList(currentProcessingSKU, CSVParser.findByCode(currentProcessingSKU)?.description, firstImage); // firstImage es el preview
 
             UIHandler.showMessage(`${currentProcessingSKU} guardado localmente.`, "Éxito");
             resetCaptureState();

@@ -360,7 +360,6 @@ const UIHandler = (() => {
 
     // Esta función podría usarse si se quiere añadir dinámicamente sin redibujar todo,
     // pero `updateAllLists` es más simple de mantener para este caso.
-    /*
     function addPhotoToPhotographedList(sku, description, thumbnailUrl) {
         const li = document.createElement('li');
         li.className = 'list-group-item list-group-item-success sku-item-photographed';
@@ -377,7 +376,6 @@ const UIHandler = (() => {
         elements.photographedSkuListDiv.prepend(li); // Añadir al inicio
         elements.photographedCountDisplay.textContent = parseInt(elements.photographedCountDisplay.textContent || '0') + 1;
     }
-    */
 
 
     // Exponer la interfaz pública del módulo
@@ -410,7 +408,7 @@ const UIHandler = (() => {
         setConnectionStatus,
         updateSyncStatus,
         updateProgress,
-        updateAllLists
-        // addPhotoToPhotographedList // Comentada por ahora
+        updateAllLists,
+        addPhotoToPhotographedList
     };
 })();
