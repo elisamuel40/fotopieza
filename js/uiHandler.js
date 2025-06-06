@@ -30,6 +30,7 @@ const UIHandler = (() => {
             photoroomApiKeySection: document.getElementById('photoroomApiKeySection'),
             photoroomApiKeyInput: document.getElementById('photoroomApiKey'),
             enableWatermarkCheckbox: document.getElementById('enableWatermark'),
+            takeTwoPhotosCheckbox: document.getElementById('takeTwoPhotos'),
             saveSettingsBtn: document.getElementById('saveSettingsBtn'),
 
             // Captura
@@ -172,6 +173,7 @@ const UIHandler = (() => {
         if (elements.enableBgRemovalCheckbox) elements.enableBgRemovalCheckbox.checked = !!config.enableBackgroundRemoval;
         if (elements.photoroomApiKeyInput) elements.photoroomApiKeyInput.value = config.photoroomApiKey || '';
         if (elements.enableWatermarkCheckbox) elements.enableWatermarkCheckbox.checked = !!config.enableWatermark;
+        if (elements.takeTwoPhotosCheckbox) elements.takeTwoPhotosCheckbox.checked = !!config.takeTwoPhotos;
         setWatermarkPreview(config.watermarkDataUrl);
 
         updateCloudServiceUI(config.cloudService);
