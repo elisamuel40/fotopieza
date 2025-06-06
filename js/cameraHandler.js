@@ -52,35 +52,13 @@ const CameraHandler = (() => {
         try {
             mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
             videoElement.srcObject = mediaStream;
-            // Esperar a que los metadatos se carguen para obtener dimensiones correctas
-            await new Promise((resolve) => {
-                videoElement.onloadedmetadata = () => {
-                    videoElement.play().then(resolve).catch(e => {
-                        console.error("Error al reproducir video (onloadedmetadata):", e);
-                        // No rechazar aquí, podría ser un hipo, el siguiente onplaying lo capturará
-                        resolve(); // O dejarlo para el onplaying
-                    });
-                };
-            });
-            
-            // Adicionalmente, asegurarse que esté reproduciendo.
-            // video.play() devuelve una promesa que se resuelve cuando la reproducción comienza.
-            return new Promise((resolve, reject) => {
-                videoElement.onplaying = () => {
-                    console.log("Stream de cámara reproduciéndose.");
-                    // Ajustar el tamaño del canvas a las dimensiones reales del video
-                    photoCanvasElement.width = videoElement.videoWidth;
-                    photoCanvasElement.height = videoElement.videoHeight;
-                    resolve();
-                };
-                // Si play() falla inmediatamente y no dispara onloadedmetadata o onplaying
-                videoElement.play().catch(error => {
-                    console.error("Error directo al llamar a videoElement.play():", error);
-                    handleCameraError(error);
-                    reject(error);
-                });
-            });
 
+            // videoElement.play() devuelve una promesa que se resuelve cuando la reproducción comienza
+            await videoElement.play();
+
+            // Ajustar tamaño del canvas usando las dimensiones reales del video
+            photoCanvasElement.width = videoElement.videoWidth;
+            photoCanvasElement.height = videoElement.videoHeight;
         } catch (error) {
             handleCameraError(error);
             throw error; // Relanzar para que app.js pueda manejar la UI
