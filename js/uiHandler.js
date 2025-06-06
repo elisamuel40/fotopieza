@@ -38,8 +38,8 @@ const UIHandler = (() => {
             productInfoDiv: document.getElementById('productInfo'),
             currentSkuDisplay: document.getElementById('currentSkuDisplay'),
             productDescriptionDisplay: document.getElementById('productDescriptionDisplay'),
-            upsDisplay: document.getElementById('upsDisplay'),
-            upsDisplaySpan: document.querySelector('#upsDisplay span'), // Span dentro del p
+            upcDisplay: document.getElementById('upcDisplay'),
+            upcDisplaySpan: document.querySelector('#upcDisplay span'), // Span dentro del p
             cameraArea: document.getElementById('cameraArea'),
             cameraFeed: document.getElementById('cameraFeed'),
             photoPreviewImg: document.getElementById('photoPreview'),
@@ -194,7 +194,7 @@ const UIHandler = (() => {
             elements.csvStatusDiv.classList.remove('text-danger');
             elements.csvStatusDiv.classList.add('text-success');
         } else {
-            elements.csvStatusDiv.textContent = 'Estado: No cargado. Columnas: SKU, Descripción, UPS.';
+            elements.csvStatusDiv.textContent = 'Estado: No cargado. Columnas: SKU, Descripción, UPC.';
             elements.csvStatusDiv.classList.remove('text-success');
             elements.csvStatusDiv.classList.add('text-danger');
         }
@@ -225,14 +225,14 @@ const UIHandler = (() => {
         }
     }
 
-    function displayProductInfo(sku, description, ups) {
+    function displayProductInfo(sku, description, upc) {
         elements.currentSkuDisplay.textContent = sku || '---';
         elements.productDescriptionDisplay.innerHTML = description ? Utils.sanitizeHTML(description) : '<em>Descripción no disponible</em>';
-        if (ups && elements.upsDisplaySpan) {
-            elements.upsDisplaySpan.textContent = ups;
-            elements.upsDisplay.style.display = 'block';
+        if (upc && elements.upcDisplaySpan) {
+            elements.upcDisplaySpan.textContent = upc;
+            elements.upcDisplay.style.display = 'block';
         } else {
-            elements.upsDisplay.style.display = 'none';
+            elements.upcDisplay.style.display = 'none';
         }
     }
 
