@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const photoroomApiKeySection = document.getElementById('photoroomApiKeySection');
     const photoroomApiKeyInput = document.getElementById('photoroomApiKey');
     const enableWatermarkCheckbox = document.getElementById('enableWatermark');
+    const takeTwoPhotosCheckbox = document.getElementById('takeTwoPhotos');
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 
     // Captura
@@ -140,6 +141,9 @@ document.addEventListener('DOMContentLoaded', () => {
         cloudServiceSelect.addEventListener('change', handleCloudServiceChange);
         enableBgRemovalCheckbox.addEventListener('change', handleBackgroundRemovalToggle);
         enableWatermarkCheckbox.addEventListener('change', handleWatermarkToggle);
+        takeTwoPhotosCheckbox.addEventListener('change', () => {
+            appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
+        });
         watermarkFileInput.addEventListener('change', handleWatermarkFileSelect);
         saveSettingsBtn.addEventListener('click', saveCurrentSettings);
 
@@ -175,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appConfig.enableBackgroundRemoval = enableBgRemovalCheckbox.checked;
         appConfig.photoroomApiKey = photoroomApiKeyInput.value.trim();
         appConfig.enableWatermark = enableWatermarkCheckbox.checked;
+        appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
         // El watermark file (logo) se maneja en handleWatermarkFileSelect
 
         await ConfigManager.saveSettings(appConfig);
@@ -289,8 +294,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     },
                     () => { // Cancel callback
                         resetCaptureState();
-                    }
+                    },
+                    true
                 );
+                messageModalConfirmBtn.textContent = 'Reemplazar';
                 return;
             }
             UIHandler.displayProductInfo(product.sku, product.description, product.upc);
