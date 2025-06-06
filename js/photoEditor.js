@@ -74,14 +74,14 @@ const PhotoEditor = (() => {
      * @param {string | Blob} mainImageSource - La imagen principal (DataURL o Blob).
      * @param {string | Blob} thumbImageSource - La imagen miniatura (DataURL o Blob).
      * @param {object} [options] - Opciones para la combinación.
-     * @param {string} [options.position='bottom-right'] - Posición del thumbnail ('top-left', 'top-right', 'bottom-left', 'bottom-right').
+     * @param {string} [options.position='top-right'] - Posición del thumbnail ('top-left', 'top-right', 'bottom-left', 'bottom-right').
      * @param {number} [options.thumbScale=0.25] - Escala del thumbnail relativa al ancho de la imagen principal.
      * @param {number} [options.padding=0.02] - Padding alrededor del thumbnail, relativo al ancho de la imagen principal.
      * @returns {Promise<string>} DataURL de la imagen combinada (JPEG).
      */
     async function combineImages(mainImageSource, thumbImageSource, options = {}) {
         const {
-            position = 'bottom-right',
+            position = 'top-right',
             thumbScale = 0.25,
             padding: paddingScale = 0.02
         } = options;
@@ -189,7 +189,7 @@ const PhotoEditor = (() => {
      */
     function _applyWatermarkToCanvas(baseImageElement, watermarkImageElement, options = {}) {
         const {
-            watermarkPosition = 'bottom-right',
+            watermarkPosition = 'center',
             watermarkOpacity = 0.4,
             watermarkScale = 0.15, // Porcentaje del ancho de la imagen base
             padding: paddingScale = 0.02
@@ -268,7 +268,7 @@ const PhotoEditor = (() => {
      * @param {string} [options.photoroomApiKey] - API Key para Photoroom (necesaria si removeBackground es true).
      * @param {boolean} [options.applyWatermark=false] - Si se debe aplicar watermark.
      * @param {Blob | HTMLImageElement | string} [options.watermarkSource] - Fuente del watermark (Blob, <img> ya cargado o DataURL).
-     * @param {string} [options.watermarkPosition='bottom-right'] - Posición del watermark.
+     * @param {string} [options.watermarkPosition='center'] - Posición del watermark.
      * @param {number} [options.watermarkOpacity=0.4] - Opacidad del watermark.
      * @param {number} [options.watermarkScale=0.15] - Escala del watermark.
      * @returns {Promise<Blob>} El Blob de la imagen procesada (JPEG).

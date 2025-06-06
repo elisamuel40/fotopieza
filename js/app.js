@@ -373,7 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 1. Combinar si hay dos fotos
             if (secondImage && appConfig.takeTwoPhotos) { // takeTwoPhotos debe ser una config
-                firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'bottom-right');
+                firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'top-right');
             }
 
             // 2. Procesar foto (remover fondo y/o aplicar watermark)
