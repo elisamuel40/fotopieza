@@ -94,6 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const storedCatalog = await StorageHandler.getCSVData();
         if (storedCatalog && storedCatalog.length > 0) {
             productCatalog = storedCatalog;
+            CSVParser.loadCSVToMemory(productCatalog); // Populate in-memory catalog
             await processLoadedCatalog(); // Carga listas y actualiza UI
             UIHandler.setCSVStatus(true, productCatalog.length);
             UIHandler.showCaptureSection();
