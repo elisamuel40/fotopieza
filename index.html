@@ -106,6 +106,10 @@
             </div>
             <div class="card-body text-center">
                 <p>Escanee el código de barras de la pieza para comenzar.</p>
+                <div class="input-group mb-3" id="manualSkuGroup">
+                    <input type="text" id="manualSkuInput" class="form-control" placeholder="Ingresar SKU manualmente">
+                    <button id="manualSkuBtn" class="btn btn-outline-primary" type="button">Cargar SKU</button>
+                </div>
                 <div id="productInfo" class="mb-3">
                     <h4>SKU: <span id="currentSkuDisplay">---</span></h4>
                     <p>Descripción: <em id="productDescriptionDisplay">Esperando escaneo...</em></p>
@@ -120,12 +124,14 @@
 
                 <div id="cameraControls" class="btn-group w-100 mb-2" role="group">
                     <button id="takePhotoBtn" class="btn btn-success" style="display: none;">Tomar Foto <span id="photoCounter"></span></button>
+                    <button id="previewPhotoBtn" class="btn btn-info" style="display: none;">Preview</button>
                     <button id="confirmPhotoBtn" class="btn btn-primary" style="display: none;">Confirmar y Guardar</button>
                 </div>
                 <div id="postCaptureControls" class="btn-group w-100" role="group">
                      <button id="retakePhotoBtn" class="btn btn-warning" style="display: none;">Retomar Última Foto</button>
-                     <button id="cancelPieceBtn" class="btn btn-danger" style="display: none;">Cancelar Pieza</button>
+                     <button id="cancelPieceBtn" class="btn btn-danger" style="display: none;">Omitir Pieza</button>
                      <button id="skipPieceBtn" class="btn btn-secondary" style="display: none;">Omitir Pieza (No Encontrada)</button>
+                     <button id="skipSecondPhotoBtn" class="btn btn-secondary" style="display: none;">Omitir Foto 2</button>
                 </div>
                 <div id="photoInstructions" class="form-text mt-2"></div>
 
