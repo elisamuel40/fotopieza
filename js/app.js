@@ -370,15 +370,36 @@ document.addEventListener('DOMContentLoaded', () => {
             let firstImage = photoBuffer[0];
             let secondImage = photoBuffer.length > 1 ? photoBuffer[1] : null;
 
-            // 1. Combinar si hay dos fotos
+            // 1. Remover fondo individualmente si está habilitado
+            if (appConfig.enableBackgroundRemoval && appConfig.photoroomApiKey) {
+                let firstBlob = await Utils.dataURLtoBlob(firstImage);
+                firstBlob = await PhotoEditor.processPhoto(firstBlob, {
+                    removeBackground: true,
+                    photoroomApiKey: appConfig.photoroomApiKey,
+                    applyWatermark: false
+                });
+                firstImage = await Utils.blobToDataURL(firstBlob);
+
+                if (secondImage && appConfig.takeTwoPhotos) {
+                    let secondBlob = await Utils.dataURLtoBlob(secondImage);
+                    secondBlob = await PhotoEditor.processPhoto(secondBlob, {
+                        removeBackground: true,
+                        photoroomApiKey: appConfig.photoroomApiKey,
+                        applyWatermark: false
+                    });
+                    secondImage = await Utils.blobToDataURL(secondBlob);
+                }
+            }
+
+            // 2. Combinar si hay dos fotos (ya con fondo removido)
             if (secondImage && appConfig.takeTwoPhotos) { // takeTwoPhotos debe ser una config
                 firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'top-right');
             }
 
-            // 2. Procesar foto (remover fondo y/o aplicar watermark)
+            // 3. Aplicar watermark (sin volver a remover fondo)
             let processingBlob = await Utils.dataURLtoBlob(firstImage);
             processingBlob = await PhotoEditor.processPhoto(processingBlob, {
-                removeBackground: appConfig.enableBackgroundRemoval,
+                removeBackground: false,
                 photoroomApiKey: appConfig.photoroomApiKey,
                 applyWatermark: appConfig.enableWatermark,
                 watermarkSource: appConfig.watermarkDataUrl,
@@ -390,11 +411,11 @@ document.addEventListener('DOMContentLoaded', () => {
             finalImageBlob = processingBlob;
             firstImage = await Utils.blobToDataURL(processingBlob);
 
-            // 3. Guardar en IndexedDB
+            // 4. Guardar en IndexedDB
             const fileName = `${currentProcessingSKU}.jpg`;
             await StorageHandler.savePhoto(currentProcessingSKU, fileName, finalImageBlob);
 
-            // 4. Actualizar estado y UI
+            // 5. Actualizar estado y UI
             photographedSKUs.add(currentProcessingSKU);
             pendingSKUs.delete(currentProcessingSKU); // Remover de pendientes
 
@@ -405,7 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UIHandler.showMessage(`${currentProcessingSKU} guardado localmente.`, "Éxito");
             resetCaptureState();
 
-            // 5. Iniciar sincronización
+            // 6. Iniciar sincronización
             SyncHandler.addToSyncQueue(currentProcessingSKU, fileName); // El SyncHandler se encargará de obtener el blob de StorageHandler
 
         } catch (error) {
