@@ -35,6 +35,8 @@ const UIHandler = (() => {
 
             // Captura
             barcodeScannerInput: document.getElementById('barcodeScannerInput'),
+            manualSkuInput: document.getElementById('manualSkuInput'),
+            manualSkuBtn: document.getElementById('manualSkuBtn'),
             captureSection: document.getElementById('captureSection'),
             productInfoDiv: document.getElementById('productInfo'),
             currentSkuDisplay: document.getElementById('currentSkuDisplay'),
@@ -46,10 +48,12 @@ const UIHandler = (() => {
             photoPreviewImg: document.getElementById('photoPreview'),
             takePhotoBtn: document.getElementById('takePhotoBtn'),
             photoCounterSpan: document.getElementById('photoCounter'),
+            previewPhotoBtn: document.getElementById('previewPhotoBtn'),
             confirmPhotoBtn: document.getElementById('confirmPhotoBtn'),
             retakePhotoBtn: document.getElementById('retakePhotoBtn'),
             cancelPieceBtn: document.getElementById('cancelPieceBtn'),
             skipPieceBtn: document.getElementById('skipPieceBtn'),
+            skipSecondPhotoBtn: document.getElementById('skipSecondPhotoBtn'),
             photoInstructionsDiv: document.getElementById('photoInstructions'),
 
             // Estado y Listas
@@ -275,10 +279,20 @@ const UIHandler = (() => {
         elements.confirmPhotoBtn.style.display = visible ? 'inline-block' : 'none';
     }
 
+    function setPreviewButtonState(visible) {
+        elements.previewPhotoBtn.style.display = visible ? 'inline-block' : 'none';
+    }
+
     function setRetakeCancelButtonState(retakeVisible, cancelVisible, skipBtnVisible = false) {
         elements.retakePhotoBtn.style.display = retakeVisible ? 'inline-block' : 'none';
         elements.cancelPieceBtn.style.display = cancelVisible ? 'inline-block' : 'none';
         elements.skipPieceBtn.style.display = skipBtnVisible ? 'inline-block' : 'none'; // Para el caso "No encontrado"
+    }
+
+    function setSkipSecondPhotoButtonState(visible) {
+        if (elements.skipSecondPhotoBtn) {
+            elements.skipSecondPhotoBtn.style.display = visible ? 'inline-block' : 'none';
+        }
     }
 
     function setPhotoInstructions(text) {
@@ -291,7 +305,9 @@ const UIHandler = (() => {
         showCameraView(false); // Mostrar placeholder
         setTakePhotoButtonState(false);
         setConfirmButtonState(false);
+        setPreviewButtonState(false);
         setRetakeCancelButtonState(false, false, false);
+        setSkipSecondPhotoButtonState(false);
         setPhotoInstructions('Escanee el código de barras de la pieza para comenzar.');
     }
 
@@ -413,7 +429,9 @@ const UIHandler = (() => {
         setPhotoPreview,
         setTakePhotoButtonState,
         setConfirmButtonState,
+        setPreviewButtonState,
         setRetakeCancelButtonState,
+        setSkipSecondPhotoButtonState,
         setPhotoInstructions,
         resetCaptureUI,
         showProductNotFound,

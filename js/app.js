@@ -24,6 +24,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Captura
     const barcodeScannerInput = document.getElementById('barcodeScannerInput');
+    const manualSkuInput = document.getElementById('manualSkuInput');
+    const manualSkuBtn = document.getElementById('manualSkuBtn');
     const captureSection = document.getElementById('captureSection');
     const productInfoDiv = document.getElementById('productInfo');
     const currentSkuDisplay = document.getElementById('currentSkuDisplay');
@@ -34,10 +36,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const photoCanvas = document.getElementById('photoCanvas'); // Para procesamiento
     const takePhotoBtn = document.getElementById('takePhotoBtn');
     const photoCounterSpan = document.getElementById('photoCounter');
+    const previewPhotoBtn = document.getElementById('previewPhotoBtn');
     const confirmPhotoBtn = document.getElementById('confirmPhotoBtn');
     const retakePhotoBtn = document.getElementById('retakePhotoBtn');
     const cancelPieceBtn = document.getElementById('cancelPieceBtn');
     const skipPieceBtn = document.getElementById('skipPieceBtn');
+    const skipSecondPhotoBtn = document.getElementById('skipSecondPhotoBtn');
     const photoInstructionsDiv = document.getElementById('photoInstructions');
 
 
@@ -150,10 +154,20 @@ document.addEventListener('DOMContentLoaded', () => {
         saveSettingsBtn.addEventListener('click', saveCurrentSettings);
 
         takePhotoBtn.addEventListener('click', () => CameraHandler.takePhoto());
+        previewPhotoBtn.addEventListener('click', handlePreviewPhoto);
         confirmPhotoBtn.addEventListener('click', handleConfirmAndSavePhoto);
         retakePhotoBtn.addEventListener('click', handleRetakePhoto);
         cancelPieceBtn.addEventListener('click', handleCancelPiece);
         skipPieceBtn.addEventListener('click', handleSkipPiece);
+        skipSecondPhotoBtn.addEventListener('click', handleSkipSecondPhoto);
+
+        manualSkuBtn.addEventListener('click', handleManualSkuEntry);
+        manualSkuInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleManualSkuEntry();
+            }
+        });
 
         exportDataBtn.addEventListener('click', handleExportData);
         clearListBtn.addEventListener('click', handleClearList);
@@ -318,6 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function startPhotoSession() {
         photoBuffer = [];
         isTakingSecondPhoto = false;
+        UIHandler.setPreviewButtonState(false);
+        UIHandler.setSkipSecondPhotoButtonState(false);
         // Mostrar el video de la cámara antes de solicitar el stream para
         // evitar que algunos navegadores bloqueen el evento `onplaying` si el
         // elemento está oculto.
@@ -345,12 +361,15 @@ document.addEventListener('DOMContentLoaded', () => {
             isTakingSecondPhoto = true;
             UIHandler.setTakePhotoButtonState(true, 2); // Preparar para tomar foto 2
             UIHandler.setPhotoInstructions("Tome la segunda foto (miniatura).");
-            UIHandler.setRetakeCancelButtonState(true, false); // Mostrar retomar, ocultar confirmar
+            UIHandler.setRetakeCancelButtonState(true, false);
+            UIHandler.setSkipSecondPhotoButtonState(true);
         } else {
             // Se han tomado todas las fotos necesarias
             CameraHandler.stopCamera();
             UIHandler.showCameraView(false); // Ocultar video, mostrar preview final (se procesará)
             UIHandler.setConfirmButtonState(true);
+            UIHandler.setPreviewButtonState(true);
+            UIHandler.setSkipSecondPhotoButtonState(false);
             UIHandler.setRetakeCancelButtonState(true, true); // Mostrar retomar y cancelar
             UIHandler.setPhotoInstructions("Revise la(s) foto(s). Confirme o retome.");
             // Aquí se podría mostrar un preview combinado si son dos fotos, antes de procesar
@@ -466,8 +485,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleCancelPiece() {
         UIHandler.showMessageModal(
-            "Cancelar Pieza",
-            `¿Está seguro que desea cancelar la captura para ${currentProcessingSKU || 'la pieza actual'}? Las fotos no guardadas se perderán.`,
+            "Omitir Pieza",
+            `¿Está seguro que desea omitir la captura para ${currentProcessingSKU || 'la pieza actual'}? Las fotos no guardadas se perderán.`,
             () => { // Confirm
                 resetCaptureState();
                 UIHandler.focusBarcodeScanner();
@@ -476,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
             true
         );
         // Ajustar texto del botón de confirmación para mayor claridad
-        messageModalConfirmBtn.textContent = 'Sí, Cancelar';
+        messageModalConfirmBtn.textContent = 'Sí, Omitir';
     }
 
     function handleSkipPiece() {
@@ -499,6 +518,83 @@ document.addEventListener('DOMContentLoaded', () => {
             );
         } else {
             UIHandler.showMessage("No hay pieza activa para omitir.", "Info");
+        }
+    }
+
+    function handleSkipSecondPhoto() {
+        if (isTakingSecondPhoto && photoBuffer.length === 1) {
+            isTakingSecondPhoto = false;
+            CameraHandler.stopCamera();
+            UIHandler.showCameraView(false);
+            UIHandler.setConfirmButtonState(true);
+            UIHandler.setPreviewButtonState(true);
+            UIHandler.setRetakeCancelButtonState(true, true);
+            UIHandler.setSkipSecondPhotoButtonState(false);
+            UIHandler.setPhotoInstructions("Revise la foto. Confirme o retome.");
+        }
+    }
+
+    function handleManualSkuEntry() {
+        const sku = manualSkuInput.value.trim();
+        if (sku) {
+            handleBarcodeScanned(sku);
+            manualSkuInput.value = '';
+        }
+    }
+
+    async function handlePreviewPhoto() {
+        if (!currentProcessingSKU || photoBuffer.length === 0) {
+            UIHandler.showError("No hay foto para previsualizar.");
+            return;
+        }
+
+        UIHandler.showLoading("Procesando previsualización...");
+        try {
+            let firstImage = photoBuffer[0];
+            let secondImage = photoBuffer.length > 1 ? photoBuffer[1] : null;
+
+            if (appConfig.enableBackgroundRemoval && appConfig.photoroomApiKey) {
+                let firstBlob = await Utils.dataURLtoBlob(firstImage);
+                firstBlob = await PhotoEditor.processPhoto(firstBlob, {
+                    removeBackground: true,
+                    photoroomApiKey: appConfig.photoroomApiKey,
+                    applyWatermark: false
+                });
+                firstImage = await Utils.blobToDataURL(firstBlob);
+
+                if (secondImage && appConfig.takeTwoPhotos) {
+                    let secondBlob = await Utils.dataURLtoBlob(secondImage);
+                    secondBlob = await PhotoEditor.processPhoto(secondBlob, {
+                        removeBackground: true,
+                        photoroomApiKey: appConfig.photoroomApiKey,
+                        applyWatermark: false
+                    });
+                    secondImage = await Utils.blobToDataURL(secondBlob);
+                }
+            }
+
+            if (secondImage && appConfig.takeTwoPhotos) {
+                firstImage = await PhotoEditor.combineImages(firstImage, secondImage, appConfig.thumbnailPosition || 'top-right');
+            }
+
+            let processingBlob = await Utils.dataURLtoBlob(firstImage);
+            processingBlob = await PhotoEditor.processPhoto(processingBlob, {
+                removeBackground: false,
+                photoroomApiKey: appConfig.photoroomApiKey,
+                applyWatermark: appConfig.enableWatermark,
+                watermarkSource: appConfig.watermarkDataUrl,
+                watermarkPosition: appConfig.watermarkPosition || 'center',
+                watermarkOpacity: appConfig.watermarkOpacity,
+                watermarkScale: appConfig.watermarkScale
+            });
+
+            const previewDataUrl = await Utils.blobToDataURL(processingBlob);
+            UIHandler.setPhotoPreview(previewDataUrl);
+        } catch (err) {
+            console.error('Error generando preview:', err);
+            UIHandler.showError('Error generando preview');
+        } finally {
+            UIHandler.hideLoading();
         }
     }
 
