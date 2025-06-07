@@ -53,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const photographedSkuListDiv = document.getElementById('photographedSkuList');
     const pendingCountDisplay = document.getElementById('pendingCountDisplay');
     const photographedCountDisplay = document.getElementById('photographedCountDisplay');
+    const exportDataBtn = document.getElementById('exportDataBtn');
+    const clearListBtn = document.getElementById('clearListBtn');
 
 
     // Modal
@@ -152,6 +154,9 @@ document.addEventListener('DOMContentLoaded', () => {
         retakePhotoBtn.addEventListener('click', handleRetakePhoto);
         cancelPieceBtn.addEventListener('click', handleCancelPiece);
         skipPieceBtn.addEventListener('click', handleSkipPiece);
+
+        exportDataBtn.addEventListener('click', handleExportData);
+        clearListBtn.addEventListener('click', handleClearList);
 
         forceSyncBtn.addEventListener('click', () => SyncHandler.forceSyncNow());
 
@@ -266,11 +271,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- MANEJO DE ESCÁNER DE CÓDIGO DE BARRAS ---
     async function handleBarcodeScanned(scannedSku) {
-        if (!productCatalog || productCatalog.length === 0) {
-            UIHandler.showError("Cargue primero el archivo CSV del catálogo.");
-            UIHandler.focusBarcodeScanner();
-            return;
-        }
         if (currentProcessingSKU) {
             UIHandler.showMessage("Ya hay una pieza en proceso. Cancele o confirme la actual.", "Advertencia");
             UIHandler.focusBarcodeScanner();
@@ -278,10 +278,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         console.log("SKU Escaneado:", scannedSku);
-        currentProcessingSKU = scannedSku.trim().toUpperCase(); // Normalizar SKU
+        currentProcessingSKU = scannedSku.trim().toUpperCase();
 
-        const product = CSVParser.findByCode(currentProcessingSKU);
-
+        let product = null;
+        if (productCatalog && productCatalog.length > 0) {
+            product = CSVParser.findByCode(currentProcessingSKU);
+        }
 
         if (product) {
             if (photographedSKUs.has(currentProcessingSKU)) {
@@ -301,17 +303,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             UIHandler.displayProductInfo(product.sku, product.description, product.upc);
-            startPhotoSession();
         } else {
-            UIHandler.showProductNotFound(currentProcessingSKU, () => {
-                // Callback para "Continuar de todas formas"
-                UIHandler.displayProductInfo(currentProcessingSKU, "DESCRIPCIÓN DESCONOCIDA", "");
-                startPhotoSession();
-            }, () => {
-                // Callback para "Omitir" (implícito al cerrar el modal o si se implementa un botón)
-                resetCaptureState();
-            });
+            if (productCatalog && productCatalog.length > 0) {
+                UIHandler.showMessage(`SKU ${currentProcessingSKU} no encontrado en catálogo`, "warning");
+            }
+            UIHandler.displayProductInfo(currentProcessingSKU, "DESCRIPCIÓN DESCONOCIDA", "");
         }
+
+        startPhotoSession();
         UIHandler.focusBarcodeScanner();
     }
 
@@ -482,7 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function resetCaptureState() {
+function resetCaptureState() {
         CameraHandler.stopCamera();
         UIHandler.showCameraView(false);
         UIHandler.resetCaptureUI();
@@ -490,6 +489,49 @@ document.addEventListener('DOMContentLoaded', () => {
         photoBuffer = [];
         isTakingSecondPhoto = false;
         barcodeScannerInput.value = ""; // Limpiar el input del escáner por si acaso
+    }
+
+    async function handleExportData() {
+        UIHandler.showLoading("Preparando exportación...");
+        try {
+            const photoRecords = await StorageHandler.getAllPhotoRecords();
+            const catalog = await StorageHandler.getCSVData();
+            const files = [];
+            for (const rec of photoRecords) {
+                files.push({ name: `photos/${rec.sku}.jpg`, blob: rec.photoBlob });
+            }
+            files.push({ name: 'catalog.json', blob: new Blob([JSON.stringify(catalog)], { type: 'application/json' }) });
+            const zipBlob = await Utils.createZip(files);
+            const url = URL.createObjectURL(zipBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fotopieza_export.zip';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+        } catch (err) {
+            console.error('Error exportando datos:', err);
+            UIHandler.showError('Error al exportar datos');
+        } finally {
+            UIHandler.hideLoading();
+        }
+
+        if (confirm('¿Desea borrar la data existente?')) {
+            await StorageHandler.clearAllData();
+            location.reload();
+        }
+    }
+
+    async function handleClearList() {
+        if (!confirm('¿Seguro que desea limpiar la lista de piezas?')) return;
+        await StorageHandler.saveCSVData([]);
+        productCatalog = [];
+        photographedSKUs.clear();
+        pendingSKUs.clear();
+        UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
+        UIHandler.updateProgress(0, 0);
+        UIHandler.setCSVStatus(false, 0);
+        UIHandler.hideCaptureSection();
     }
 
 
