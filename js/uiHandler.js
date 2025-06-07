@@ -65,6 +65,8 @@ const UIHandler = (() => {
             pendingCountDisplay: document.getElementById('pendingCountDisplay'),
             photographedCountDisplay: document.getElementById('photographedCountDisplay'),
 
+            toastContainer: document.getElementById('toastContainer'),
+
             // Modal
             messageModal: new bootstrap.Modal(document.getElementById('messageModal')), // Instancia del modal de Bootstrap
             messageModalTitle: document.getElementById('messageModalLabel'),
@@ -97,6 +99,21 @@ const UIHandler = (() => {
         document.body.appendChild(overlay);
         elements.loadingOverlay = overlay;
         elements.loadingMessage = document.getElementById('loadingMessage');
+    }
+
+    function _showToast(message, type = 'info', delay = 3000) {
+        if (!elements.toastContainer) return;
+        const toastEl = document.createElement('div');
+        const bsType = type === 'error' ? 'danger' : type;
+        toastEl.className = `toast align-items-center text-bg-${bsType} border-0`;
+        toastEl.setAttribute('role', 'alert');
+        toastEl.setAttribute('aria-live', 'assertive');
+        toastEl.setAttribute('aria-atomic', 'true');
+        toastEl.innerHTML = `<div class="d-flex"><div class="toast-body">${Utils.sanitizeHTML(message)}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+        elements.toastContainer.appendChild(toastEl);
+        const toast = new bootstrap.Toast(toastEl, { delay });
+        toast.show();
+        toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
     }
 
     // --- Funciones de Feedback General ---
@@ -148,18 +165,11 @@ const UIHandler = (() => {
     }
 
     function showMessage(message, title = "Información", type = "info") {
-        // Podrías tener diferentes estilos de modal o usar toasts de Bootstrap
-        // Por ahora, usa el modal general.
-        let modalTitle = title;
-        if (type === "error") modalTitle = "Error";
-        if (type === "success") modalTitle = "Éxito";
-        if (type === "warning") modalTitle = "Advertencia";
-
-        showMessageModal(modalTitle, message);
+        _showToast(message, type);
     }
 
     function showError(message) {
-        showMessage(message, "Error", "error");
+        _showToast(message, 'error');
     }
 
 

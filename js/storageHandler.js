@@ -335,6 +335,28 @@ const StorageHandler = (() => {
         });
     }
 
+    async function getAllPhotoRecords() {
+        const dbInstance = await _openDB();
+        return new Promise((resolve, reject) => {
+            const tx = dbInstance.transaction([PHOTO_STORE_NAME], 'readonly');
+            const store = tx.objectStore(PHOTO_STORE_NAME);
+            const request = store.getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    async function clearAllData() {
+        const dbInstance = await _openDB();
+        return new Promise((resolve, reject) => {
+            const tx = dbInstance.transaction([PHOTO_STORE_NAME, CSV_DATA_STORE_NAME], 'readwrite');
+            tx.objectStore(PHOTO_STORE_NAME).clear();
+            tx.objectStore(CSV_DATA_STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = (event) => reject(event.target.error);
+        });
+    }
+
     // Exponer la interfaz pública del módulo
     return {
         initStorage,
@@ -348,6 +370,8 @@ const StorageHandler = (() => {
         getAllPhotographedSKUs,
         markAsSkipped,
         saveCSVData,
-        getCSVData
+        getCSVData,
+        getAllPhotoRecords,
+        clearAllData
     };
 })();

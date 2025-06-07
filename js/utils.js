@@ -165,6 +165,103 @@ const Utils = (() => {
         });
     }
 
+    // --- Utilidades para exportar datos en un ZIP sencillo (sin compresión) ---
+    const _crcTable = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+            let c = i;
+            for (let k = 0; k < 8; k++) {
+                c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            }
+            table[i] = c >>> 0;
+        }
+        return table;
+    })();
+
+    function _crc32(uint8Array) {
+        let crc = 0 ^ (-1);
+        for (let i = 0; i < uint8Array.length; i++) {
+            crc = (crc >>> 8) ^ _crcTable[(crc ^ uint8Array[i]) & 0xFF];
+        }
+        return (crc ^ (-1)) >>> 0;
+    }
+
+    function _concatUint8(arrays) {
+        let total = 0;
+        arrays.forEach(a => total += a.length);
+        const out = new Uint8Array(total);
+        let offset = 0;
+        arrays.forEach(a => { out.set(a, offset); offset += a.length; });
+        return out;
+    }
+
+    async function createZip(files) {
+        const encoder = new TextEncoder();
+        const fileParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        for (const file of files) {
+            const data = new Uint8Array(await file.blob.arrayBuffer());
+            const nameBytes = encoder.encode(file.name);
+            const crc = _crc32(data);
+            const local = new Uint8Array(30 + nameBytes.length);
+            const dv = new DataView(local.buffer);
+            dv.setUint32(0, 0x04034b50, true);
+            dv.setUint16(4, 20, true);
+            dv.setUint16(6, 0, true);
+            dv.setUint16(8, 0, true); // sin compresión
+            dv.setUint16(10, 0, true);
+            dv.setUint16(12, 0, true);
+            dv.setUint32(14, crc, true);
+            dv.setUint32(18, data.length, true);
+            dv.setUint32(22, data.length, true);
+            dv.setUint16(26, nameBytes.length, true);
+            dv.setUint16(28, 0, true);
+            local.set(nameBytes, 30);
+            fileParts.push(local, data);
+
+            const central = new Uint8Array(46 + nameBytes.length);
+            const cdv = new DataView(central.buffer);
+            cdv.setUint32(0, 0x02014b50, true);
+            cdv.setUint16(4, 20, true);
+            cdv.setUint16(6, 20, true);
+            cdv.setUint16(8, 0, true);
+            cdv.setUint16(10, 0, true);
+            cdv.setUint16(12, 0, true);
+            cdv.setUint16(14, 0, true);
+            cdv.setUint32(16, crc, true);
+            cdv.setUint32(20, data.length, true);
+            cdv.setUint32(24, data.length, true);
+            cdv.setUint16(28, nameBytes.length, true);
+            cdv.setUint16(30, 0, true);
+            cdv.setUint16(32, 0, true);
+            cdv.setUint16(34, 0, true);
+            cdv.setUint16(36, 0, true);
+            cdv.setUint32(38, 0, true);
+            cdv.setUint32(42, offset, true);
+            central.set(nameBytes, 46);
+            centralParts.push(central);
+
+            offset += local.length + data.length;
+        }
+
+        const centralDir = _concatUint8(centralParts);
+        const end = new Uint8Array(22);
+        const edv = new DataView(end.buffer);
+        edv.setUint32(0, 0x06054b50, true);
+        edv.setUint16(4, 0, true);
+        edv.setUint16(6, 0, true);
+        edv.setUint16(8, files.length, true);
+        edv.setUint16(10, files.length, true);
+        edv.setUint32(12, centralDir.length, true);
+        edv.setUint32(16, offset, true);
+        edv.setUint16(20, 0, true);
+
+        const zipData = _concatUint8([...fileParts, centralDir, end]);
+        return new Blob([zipData], { type: 'application/zip' });
+    }
+
 
     // Exponer las funciones
     return {
@@ -175,6 +272,7 @@ const Utils = (() => {
         sanitizeHTML,
         debounce,
         throttle,
-        blobToDataURL
+        blobToDataURL,
+        createZip
     };
 })();
