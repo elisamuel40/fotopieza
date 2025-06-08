@@ -8,13 +8,13 @@ const CameraHandler = (() => {
     let mediaStream = null;
     let onPhotoTakenCallback = null; // Función a llamar cuando se toma una foto
 
+    // 4:3 es el formato deseado, así que pedimos una resolución acorde
     const defaultConstraints = {
         video: {
             facingMode: "environment", // Priorizar cámara trasera
-            width: { ideal: 1280 },    // Intentar una resolución común
-            height: { ideal: 720 },
-            // Evitar aspect ratios muy extraños si no se puede 1280x720
-            // aspectRatio: { ideal: 16/9 }
+            width: { ideal: 1280 },    // 1280x960 mantiene 4:3
+            height: { ideal: 960 },
+            aspectRatio: { ideal: 4 / 3 }
         },
         audio: false
     };
@@ -106,9 +106,19 @@ const CameraHandler = (() => {
             return null;
         }
 
-        // Asegurarse que el canvas tenga el tamaño correcto
-        photoCanvasElement.width = videoWidth;
-        photoCanvasElement.height = videoHeight;
+        // Calcular área 4:3 centrada
+        let targetWidth = videoWidth;
+        let targetHeight = Math.round(videoWidth * 3 / 4);
+        if (targetHeight > videoHeight) {
+            targetHeight = videoHeight;
+            targetWidth = Math.round(videoHeight * 4 / 3);
+        }
+
+        photoCanvasElement.width = targetWidth;
+        photoCanvasElement.height = targetHeight;
+
+        const offsetX = Math.floor((videoWidth - targetWidth) / 2);
+        const offsetY = Math.floor((videoHeight - targetHeight) / 2);
 
         const context = photoCanvasElement.getContext('2d');
         if (!context) {
@@ -116,8 +126,18 @@ const CameraHandler = (() => {
             return null;
         }
 
-        // Dibujar el frame actual del video en el canvas
-        context.drawImage(videoElement, 0, 0, videoWidth, videoHeight);
+        // Dibujar el frame recortado al canvas para obtener 4:3
+        context.drawImage(
+            videoElement,
+            offsetX,
+            offsetY,
+            targetWidth,
+            targetHeight,
+            0,
+            0,
+            targetWidth,
+            targetHeight
+        );
 
         // Obtener la imagen como DataURL (JPEG es bueno para fotos, calidad ajustable)
         const imageDataUrl = photoCanvasElement.toDataURL('image/jpeg', 0.90); // Calidad 0.90
