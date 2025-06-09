@@ -127,6 +127,10 @@ const PhotoEditor = (() => {
 
             // 3. Dibujar thumbnail
             ctx.drawImage(thumbImg, thumbX, thumbY, thumbWidth, thumbHeight);
+            // Borde negro fino alrededor del thumbnail
+            ctx.lineWidth = Math.max(1, Math.round(canvas.width * 0.002));
+            ctx.strokeStyle = '#000';
+            ctx.strokeRect(thumbX, thumbY, thumbWidth, thumbHeight);
 
             return canvas.toDataURL('image/jpeg', 0.9); // Devolver DataURL
         } catch (error) {
