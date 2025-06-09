@@ -26,6 +26,11 @@ const UIHandler = (() => {
             selectedServiceStatusDiv: document.getElementById('selectedServiceStatus'),
             watermarkFileInput: document.getElementById('watermarkFile'),
             watermarkPreviewImg: document.getElementById('watermarkPreview'),
+            watermarkSettingsDiv: document.getElementById('watermarkSettings'),
+            watermarkPositionSelect: document.getElementById('watermarkPosition'),
+            watermarkScaleRange: document.getElementById('watermarkScale'),
+            watermarkScaleValue: document.getElementById('watermarkScaleValue'),
+            watermarkPreviewCanvas: document.getElementById('watermarkPreviewCanvas'),
             enableBgRemovalCheckbox: document.getElementById('enableBackgroundRemoval'),
             photoroomApiKeySection: document.getElementById('photoroomApiKeySection'),
             photoroomApiKeyInput: document.getElementById('photoroomApiKey'),
@@ -189,9 +194,16 @@ const UIHandler = (() => {
         if (elements.enableWatermarkCheckbox) elements.enableWatermarkCheckbox.checked = !!config.enableWatermark;
         if (elements.takeTwoPhotosCheckbox) elements.takeTwoPhotosCheckbox.checked = !!config.takeTwoPhotos;
         setWatermarkPreview(config.watermarkDataUrl);
+        if (elements.watermarkPositionSelect) elements.watermarkPositionSelect.value = config.watermarkPosition || 'center';
+        if (elements.watermarkScaleRange) {
+            elements.watermarkScaleRange.value = config.watermarkScale;
+            if (elements.watermarkScaleValue) elements.watermarkScaleValue.textContent = config.watermarkScale;
+        }
 
         updateCloudServiceUI(config.cloudService);
         updatePhotoroomUI(config.enableBackgroundRemoval);
+        updateWatermarkUI(config.enableWatermark);
+        drawWatermarkPreview(config.watermarkDataUrl, config.watermarkPosition, config.watermarkScale);
     }
 
     function updateCloudServiceUI(serviceName) {
@@ -224,6 +236,52 @@ const UIHandler = (() => {
             elements.watermarkPreviewImg.src = '#';
             elements.watermarkPreviewImg.style.display = 'none';
         }
+    }
+
+    function updateWatermarkUI(isEnabled) {
+        if (elements.watermarkSettingsDiv) {
+            elements.watermarkSettingsDiv.style.display = isEnabled ? 'block' : 'none';
+        }
+    }
+
+    async function drawWatermarkPreview(dataUrl, position = 'center', scale = 0.15) {
+        const canvas = elements.watermarkPreviewCanvas;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const baseImg = new Image();
+        baseImg.src = PLACEHOLDER_IMAGE_SRC;
+        await baseImg.decode().catch(() => {});
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(baseImg, 0, 0, canvas.width, canvas.height);
+
+        if (!dataUrl) return;
+
+        const wmImg = new Image();
+        wmImg.src = dataUrl;
+        await wmImg.decode().catch(() => {});
+
+        const padding = canvas.width * 0.02;
+        const wmWidth = canvas.width * scale;
+        const wmHeight = wmImg.naturalHeight * (wmWidth / (wmImg.naturalWidth || 1));
+
+        let wmX, wmY;
+        switch (position) {
+            case 'top-left':
+                wmX = padding; wmY = padding; break;
+            case 'top-right':
+                wmX = canvas.width - wmWidth - padding; wmY = padding; break;
+            case 'bottom-left':
+                wmX = padding; wmY = canvas.height - wmHeight - padding; break;
+            case 'bottom-right':
+                wmX = canvas.width - wmWidth - padding; wmY = canvas.height - wmHeight - padding; break;
+            case 'center':
+            default:
+                wmX = (canvas.width - wmWidth) / 2; wmY = (canvas.height - wmHeight) / 2; break;
+        }
+
+        ctx.globalAlpha = 0.4;
+        ctx.drawImage(wmImg, wmX, wmY, wmWidth, wmHeight);
+        ctx.globalAlpha = 1.0;
     }
 
     // --- Funciones de UI para Captura ---
@@ -439,6 +497,8 @@ const UIHandler = (() => {
         updateSyncStatus,
         updateProgress,
         updateAllLists,
-        addPhotoToPhotographedList
+        addPhotoToPhotographedList,
+        updateWatermarkUI,
+        drawWatermarkPreview
     };
 })();

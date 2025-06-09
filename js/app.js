@@ -15,6 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectedServiceStatusDiv = document.getElementById('selectedServiceStatus');
     const watermarkFileInput = document.getElementById('watermarkFile');
     const watermarkPreviewImg = document.getElementById('watermarkPreview');
+    const watermarkSettingsDiv = document.getElementById('watermarkSettings');
+    const watermarkPositionSelect = document.getElementById('watermarkPosition');
+    const watermarkScaleRange = document.getElementById('watermarkScale');
+    const watermarkScaleValue = document.getElementById('watermarkScaleValue');
+    const watermarkPreviewCanvas = document.getElementById('watermarkPreviewCanvas');
     const enableBgRemovalCheckbox = document.getElementById('enableBackgroundRemoval');
     const photoroomApiKeySection = document.getElementById('photoroomApiKeySection');
     const photoroomApiKeyInput = document.getElementById('photoroomApiKey');
@@ -96,6 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
         UIHandler.applySettingsToUI(appConfig);
         UIHandler.updateCloudServiceUI(appConfig.cloudService); // Actualiza visibilidad de API keys/FTP
         UIHandler.updatePhotoroomUI(appConfig.enableBackgroundRemoval); // Actualiza visibilidad de API key
+        UIHandler.updateWatermarkUI(appConfig.enableWatermark);
+        UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, appConfig.watermarkScale);
 
         // 2. Cargar datos del CSV si ya existen en storage
         const storedCatalog = await StorageHandler.getCSVData();
@@ -151,6 +158,20 @@ document.addEventListener('DOMContentLoaded', () => {
             appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
         });
         watermarkFileInput.addEventListener('change', handleWatermarkFileSelect);
+        if (watermarkPositionSelect) {
+            watermarkPositionSelect.addEventListener('change', () => {
+                appConfig.watermarkPosition = watermarkPositionSelect.value;
+                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, parseFloat(watermarkScaleRange.value));
+            });
+        }
+        if (watermarkScaleRange) {
+            watermarkScaleRange.addEventListener('input', () => {
+                const val = parseFloat(watermarkScaleRange.value);
+                appConfig.watermarkScale = val;
+                if (watermarkScaleValue) watermarkScaleValue.textContent = val;
+                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, val);
+            });
+        }
         saveSettingsBtn.addEventListener('click', saveCurrentSettings);
 
         takePhotoBtn.addEventListener('click', () => CameraHandler.takePhoto());
@@ -199,6 +220,8 @@ document.addEventListener('DOMContentLoaded', () => {
         appConfig.photoroomApiKey = photoroomApiKeyInput.value.trim();
         appConfig.enableWatermark = enableWatermarkCheckbox.checked;
         appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
+        appConfig.watermarkPosition = watermarkPositionSelect.value;
+        appConfig.watermarkScale = parseFloat(watermarkScaleRange.value);
         // El watermark file (logo) se maneja en handleWatermarkFileSelect
 
         await ConfigManager.saveSettings(appConfig);
@@ -217,8 +240,10 @@ document.addEventListener('DOMContentLoaded', () => {
         UIHandler.updatePhotoroomUI(enableBgRemovalCheckbox.checked);
     }
     function handleWatermarkToggle() {
-        // Podría usarse para mostrar/ocultar preview o controles relacionados si es necesario
-        console.log("Watermark Toggled:", enableWatermarkCheckbox.checked);
+        UIHandler.updateWatermarkUI(enableWatermarkCheckbox.checked);
+        if (enableWatermarkCheckbox.checked) {
+            UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value));
+        }
     }
 
     async function handleWatermarkFileSelect(event) {
@@ -229,6 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 appConfig.watermarkDataUrl = watermarkDataUrl; // Guardar como Data URL para persistencia fácil
                 await ConfigManager.saveSettings(appConfig); // Guardar inmediatamente
                 UIHandler.setWatermarkPreview(watermarkDataUrl);
+                UIHandler.drawWatermarkPreview(watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value));
                 UIHandler.showMessage("Logo para watermark cargado.", "Info");
             } catch (error) {
                 console.error("Error al cargar watermark:", error);

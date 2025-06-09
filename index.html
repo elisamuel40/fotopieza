@@ -75,6 +75,20 @@
                         <label for="watermarkFile" class="form-label">3. Logo Watermark (Opcional):</label>
                         <input class="form-control" type="file" id="watermarkFile" accept="image/png, image/jpeg">
                         <img id="watermarkPreview" src="#" alt="Vista previa del watermark" class="mt-2" style="max-height: 50px; display: none;">
+                        <div id="watermarkSettings" class="mt-3" style="display:none;">
+                            <label for="watermarkPosition" class="form-label">Posición:</label>
+                            <select id="watermarkPosition" class="form-select mb-2">
+                                <option value="center">Centro</option>
+                                <option value="top-left">Arriba Izquierda</option>
+                                <option value="top-right">Arriba Derecha</option>
+                                <option value="bottom-left">Abajo Izquierda</option>
+                                <option value="bottom-right">Abajo Derecha</option>
+                            </select>
+                            <label for="watermarkScale" class="form-label">Tamaño:</label>
+                            <input type="range" class="form-range" id="watermarkScale" min="0.05" max="0.5" step="0.01">
+                            <small>Escala: <span id="watermarkScaleValue">0.15</span></small>
+                            <canvas id="watermarkPreviewCanvas" width="200" height="150" class="border mt-2 w-100"></canvas>
+                        </div>
                     </div>
                     <div class="col-md-6 mb-3 align-self-center">
                         <div class="form-check form-switch">
