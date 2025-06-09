@@ -181,6 +181,29 @@ const UIHandler = (() => {
         _showToast(message, 'error');
     }
 
+    function showUpdateNotification(confirmCallback) {
+        if (!elements.toastContainer) return;
+        const toastEl = document.createElement('div');
+        toastEl.className = 'toast align-items-center text-bg-info border-0';
+        toastEl.setAttribute('role', 'alert');
+        toastEl.setAttribute('aria-live', 'assertive');
+        toastEl.setAttribute('aria-atomic', 'true');
+        toastEl.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">Nueva versión disponible.</div>
+                <button type="button" class="btn btn-primary btn-sm me-2" id="toastUpdateBtn">Actualizar</button>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>`;
+        elements.toastContainer.appendChild(toastEl);
+        const toast = new bootstrap.Toast(toastEl, { autohide: false });
+        toast.show();
+        toastEl.querySelector('#toastUpdateBtn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            toast.hide();
+        });
+        toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+    }
+
 
     // --- Funciones de UI para Configuración ---
     function applySettingsToUI(config) {
@@ -498,6 +521,7 @@ const UIHandler = (() => {
         updateProgress,
         updateAllLists,
         addPhotoToPhotographedList,
+        showUpdateNotification,
         updateWatermarkUI,
         drawWatermarkPreview
     };

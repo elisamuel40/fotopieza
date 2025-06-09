@@ -713,20 +713,23 @@ function resetCaptureState() {
                             installingWorker.onstatechange = () => {
                                 if (installingWorker.state === 'installed') {
                                     if (navigator.serviceWorker.controller) {
-                                        // Hay un SW antiguo controlando la página.
-                                        // Se ha encontrado un nuevo SW y está listo para tomar el control.
-                                        // Puedes notificar al usuario para que recargue y obtenga la nueva versión.
-                                        console.log('Nuevo contenido disponible, por favor recargue.');
-                                        // UIHandler.showUpdateNotification(() => {
-                                        //     installingWorker.postMessage({ type: 'SKIP_WAITING' });
-                                        // });
+                                        console.log('Nuevo contenido disponible.');
+                                        UIHandler.showUpdateNotification(() => {
+                                            installingWorker.postMessage({ type: 'SKIP_WAITING' });
+                                        });
                                     } else {
-                                        // Es la primera vez que se instala el SW.
                                         console.log('Contenido cacheado para uso offline.');
                                     }
                                 }
                             };
                         };
+
+                        let refreshing = false;
+                        navigator.serviceWorker.addEventListener('controllerchange', () => {
+                            if (refreshing) return;
+                            refreshing = true;
+                            window.location.reload();
+                        });
                     })
                     .catch(error => {
                         console.error('Fallo en el registro del ServiceWorker:', error);
