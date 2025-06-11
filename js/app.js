@@ -111,10 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
             CSVParser.loadCSVToMemory(productCatalog); // Populate in-memory catalog
             await processLoadedCatalog(); // Carga listas y actualiza UI
             UIHandler.setCSVStatus(true, productCatalog.length);
-            UIHandler.showCaptureSection();
         } else {
             UIHandler.setCSVStatus(false, 0);
         }
+        UIHandler.showCaptureSection(); // Siempre mostrar la sección de captura
         console.log("Verificando para CameraHandler.init:");
         console.log("cameraFeed:", cameraFeed); // Debería ser un objeto HTMLVideoElement
         console.log("photoCanvas:", photoCanvas); // Debería ser un objeto HTMLCanvasElement
@@ -674,7 +674,8 @@ function resetCaptureState() {
         UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
         UIHandler.updateProgress(0, 0);
         UIHandler.setCSVStatus(false, 0);
-        UIHandler.hideCaptureSection();
+        UIHandler.resetCaptureUI();
+        UIHandler.showCaptureSection();
     }
 
 

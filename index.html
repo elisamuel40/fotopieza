@@ -40,9 +40,11 @@
 
         <!-- Sección de Configuración Inicial y Estado -->
         <section id="configSection" class="card mb-3">
-            <div class="card-header">
-                Configuración y Carga Inicial
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Configuración y Carga Inicial</span>
+                <button class="btn btn-sm btn-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#configBody" aria-expanded="false" aria-controls="configBody">Mostrar/Ocultar</button>
             </div>
+            <div id="configBody" class="collapse">
             <div class="card-body">
                 <div class="row">
                     <div class="col-md-6 mb-3">
@@ -111,10 +113,11 @@
                 </div>
                 <button id="saveSettingsBtn" class="btn btn-primary">Guardar Configuración</button>
             </div>
+            </div>
         </section>
 
         <!-- Sección Principal de Captura -->
-        <section id="captureSection" class="card mb-3" style="display: none;"> <!-- Oculta hasta que se cargue CSV -->
+        <section id="captureSection" class="card mb-3">
             <div class="card-header">
                 Captura de Fotografía
             </div>
