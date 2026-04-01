@@ -30,6 +30,8 @@ const UIHandler = (() => {
             watermarkPositionSelect: document.getElementById('watermarkPosition'),
             watermarkScaleRange: document.getElementById('watermarkScale'),
             watermarkScaleValue: document.getElementById('watermarkScaleValue'),
+            watermarkOpacityRange: document.getElementById('watermarkOpacity'),
+            watermarkOpacityValue: document.getElementById('watermarkOpacityValue'),
             watermarkPreviewCanvas: document.getElementById('watermarkPreviewCanvas'),
             enableBgRemovalCheckbox: document.getElementById('enableBackgroundRemoval'),
             photoroomApiKeySection: document.getElementById('photoroomApiKeySection'),
@@ -222,11 +224,15 @@ const UIHandler = (() => {
             elements.watermarkScaleRange.value = config.watermarkScale;
             if (elements.watermarkScaleValue) elements.watermarkScaleValue.textContent = config.watermarkScale;
         }
+        if (elements.watermarkOpacityRange) {
+            elements.watermarkOpacityRange.value = config.watermarkOpacity;
+            if (elements.watermarkOpacityValue) elements.watermarkOpacityValue.textContent = config.watermarkOpacity;
+        }
 
         updateCloudServiceUI(config.cloudService);
         updatePhotoroomUI(config.enableBackgroundRemoval);
         updateWatermarkUI(config.enableWatermark);
-        drawWatermarkPreview(config.watermarkDataUrl, config.watermarkPosition, config.watermarkScale);
+        drawWatermarkPreview(config.watermarkDataUrl, config.watermarkPosition, config.watermarkScale, config.watermarkOpacity);
     }
 
     function updateCloudServiceUI(serviceName) {
@@ -267,7 +273,7 @@ const UIHandler = (() => {
         }
     }
 
-    async function drawWatermarkPreview(dataUrl, position = 'center', scale = 0.15) {
+    async function drawWatermarkPreview(dataUrl, position = 'center', scale = 0.15, opacity = 0.4) {
         const canvas = elements.watermarkPreviewCanvas;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
@@ -302,7 +308,7 @@ const UIHandler = (() => {
                 wmX = (canvas.width - wmWidth) / 2; wmY = (canvas.height - wmHeight) / 2; break;
         }
 
-        ctx.globalAlpha = 0.4;
+        ctx.globalAlpha = opacity;
         ctx.drawImage(wmImg, wmX, wmY, wmWidth, wmHeight);
         ctx.globalAlpha = 1.0;
     }

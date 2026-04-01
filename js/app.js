@@ -19,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const watermarkPositionSelect = document.getElementById('watermarkPosition');
     const watermarkScaleRange = document.getElementById('watermarkScale');
     const watermarkScaleValue = document.getElementById('watermarkScaleValue');
+    const watermarkOpacityRange = document.getElementById('watermarkOpacity');
+    const watermarkOpacityValue = document.getElementById('watermarkOpacityValue');
     const watermarkPreviewCanvas = document.getElementById('watermarkPreviewCanvas');
     const enableBgRemovalCheckbox = document.getElementById('enableBackgroundRemoval');
     const photoroomApiKeySection = document.getElementById('photoroomApiKeySection');
@@ -76,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let appConfig = {};
     let productCatalog = []; // Array de objetos { sku, description, upc }
     let currentProcessingSKU = null;
+    let currentStorageSKU = null;
     let photoBuffer = []; // Para almacenar 1 o 2 fotos temporalmente
     let isTakingSecondPhoto = false;
     let photographedSKUs = new Set(); // SKUs con fotos guardadas
@@ -102,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
         UIHandler.updateCloudServiceUI(appConfig.cloudService); // Actualiza visibilidad de API keys/FTP
         UIHandler.updatePhotoroomUI(appConfig.enableBackgroundRemoval); // Actualiza visibilidad de API key
         UIHandler.updateWatermarkUI(appConfig.enableWatermark);
-        UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, appConfig.watermarkScale);
+        UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, appConfig.watermarkScale, appConfig.watermarkOpacity);
 
         // 2. Cargar datos del CSV si ya existen en storage
         const storedCatalog = await StorageHandler.getCSVData();
@@ -161,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (watermarkPositionSelect) {
             watermarkPositionSelect.addEventListener('change', () => {
                 appConfig.watermarkPosition = watermarkPositionSelect.value;
-                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, parseFloat(watermarkScaleRange.value));
+                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, appConfig.watermarkPosition, parseFloat(watermarkScaleRange.value), parseFloat(watermarkOpacityRange.value));
             });
         }
         if (watermarkScaleRange) {
@@ -169,7 +172,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 const val = parseFloat(watermarkScaleRange.value);
                 appConfig.watermarkScale = val;
                 if (watermarkScaleValue) watermarkScaleValue.textContent = val;
-                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, val);
+                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, val, parseFloat(watermarkOpacityRange.value));
+            });
+        }
+        if (watermarkOpacityRange) {
+            watermarkOpacityRange.addEventListener('input', () => {
+                const val = parseFloat(watermarkOpacityRange.value);
+                appConfig.watermarkOpacity = val;
+                if (watermarkOpacityValue) watermarkOpacityValue.textContent = val;
+                UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value), val);
             });
         }
         saveSettingsBtn.addEventListener('click', saveCurrentSettings);
@@ -222,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
         appConfig.watermarkPosition = watermarkPositionSelect.value;
         appConfig.watermarkScale = parseFloat(watermarkScaleRange.value);
+        appConfig.watermarkOpacity = parseFloat(watermarkOpacityRange.value);
         // El watermark file (logo) se maneja en handleWatermarkFileSelect
 
         await ConfigManager.saveSettings(appConfig);
@@ -242,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleWatermarkToggle() {
         UIHandler.updateWatermarkUI(enableWatermarkCheckbox.checked);
         if (enableWatermarkCheckbox.checked) {
-            UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value));
+            UIHandler.drawWatermarkPreview(appConfig.watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value), parseFloat(watermarkOpacityRange.value));
         }
     }
 
@@ -254,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 appConfig.watermarkDataUrl = watermarkDataUrl; // Guardar como Data URL para persistencia fácil
                 await ConfigManager.saveSettings(appConfig); // Guardar inmediatamente
                 UIHandler.setWatermarkPreview(watermarkDataUrl);
-                UIHandler.drawWatermarkPreview(watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value));
+                UIHandler.drawWatermarkPreview(watermarkDataUrl, watermarkPositionSelect.value, parseFloat(watermarkScaleRange.value), parseFloat(watermarkOpacityRange.value));
                 UIHandler.showMessage("Logo para watermark cargado.", "Info");
             } catch (error) {
                 console.error("Error al cargar watermark:", error);
@@ -319,10 +331,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         console.log("SKU Escaneado:", scannedSku);
         currentProcessingSKU = scannedSku.trim().toUpperCase();
+        currentStorageSKU = currentProcessingSKU;
 
         let product = null;
         if (productCatalog && productCatalog.length > 0) {
-            product = CSVParser.findByCode(currentProcessingSKU);
+            product = CSVParser.findByCode(currentProcessingSKU) || productCatalog.find(p => p.sku === currentProcessingSKU);
         }
 
         if (product) {
@@ -344,10 +357,32 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             UIHandler.displayProductInfo(product.sku, product.description, product.upc);
         } else {
-            if (productCatalog && productCatalog.length > 0) {
-                UIHandler.showMessage(`SKU ${currentProcessingSKU} no encontrado en catálogo`, "warning");
-            }
-            UIHandler.displayProductInfo(currentProcessingSKU, "DESCRIPCIÓN DESCONOCIDA", "");
+            UIHandler.showMessageModal(
+                "SKU no encontrado",
+                `El SKU ${currentProcessingSKU} no está en el catálogo. ¿Desea agregarlo para guardarlo como ${currentProcessingSKU}.jpg? Si elige que no, también se guardará como ${currentProcessingSKU}.jpg pero sin agregarlo al catálogo.`,
+                () => {
+                    const newProduct = {
+                        sku: currentProcessingSKU,
+                        description: 'AGREGADO MANUALMENTE',
+                        upc: ''
+                    };
+                    productCatalog.push(newProduct);
+                    pendingSKUs.add(currentProcessingSKU);
+                    currentStorageSKU = currentProcessingSKU;
+                    UIHandler.displayProductInfo(currentProcessingSKU, newProduct.description, "");
+                    startPhotoSession();
+                    UIHandler.focusBarcodeScanner();
+                },
+                () => {
+                    currentStorageSKU = currentProcessingSKU;
+                    UIHandler.displayProductInfo(currentProcessingSKU, `DESCRIPCIÓN DESCONOCIDA (SE GUARDARÁ COMO ${currentProcessingSKU}.jpg)`, "");
+                    startPhotoSession();
+                    UIHandler.focusBarcodeScanner();
+                },
+                true
+            );
+            messageModalConfirmBtn.textContent = 'Sí, agregar SKU';
+            return;
         }
 
         startPhotoSession();
@@ -404,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function handleConfirmAndSavePhoto() {
-        if (!currentProcessingSKU || photoBuffer.length === 0) {
+        if (!currentProcessingSKU || !currentStorageSKU || photoBuffer.length === 0) {
             UIHandler.showError("No hay foto para guardar o SKU definido.");
             return;
         }
@@ -457,22 +492,22 @@ document.addEventListener('DOMContentLoaded', () => {
             firstImage = await Utils.blobToDataURL(processingBlob);
 
             // 4. Guardar en IndexedDB
-            const fileName = `${currentProcessingSKU}.jpg`;
-            await StorageHandler.savePhoto(currentProcessingSKU, fileName, finalImageBlob);
+            const fileName = `${currentStorageSKU}.jpg`;
+            await StorageHandler.savePhoto(currentStorageSKU, fileName, finalImageBlob);
 
             // 5. Actualizar estado y UI
-            photographedSKUs.add(currentProcessingSKU);
-            pendingSKUs.delete(currentProcessingSKU); // Remover de pendientes
+            photographedSKUs.add(currentStorageSKU);
+            pendingSKUs.delete(currentStorageSKU); // Remover de pendientes
 
             UIHandler.updateAllLists(productCatalog, photographedSKUs, pendingSKUs);
             UIHandler.updateProgress(photographedSKUs.size, productCatalog.length);
-            UIHandler.addPhotoToPhotographedList(currentProcessingSKU, CSVParser.findByCode(currentProcessingSKU)?.description, firstImage); // firstImage es el preview
+            UIHandler.addPhotoToPhotographedList(currentStorageSKU, CSVParser.findByCode(currentStorageSKU)?.description, firstImage); // firstImage es el preview
 
-            UIHandler.showMessage(`${currentProcessingSKU} guardado localmente.`, "Éxito");
+            UIHandler.showMessage(`${currentProcessingSKU} guardado localmente como ${fileName}.`, "Éxito");
             resetCaptureState();
 
             // 6. Iniciar sincronización
-            SyncHandler.addToSyncQueue(currentProcessingSKU, fileName); // El SyncHandler se encargará de obtener el blob de StorageHandler
+            SyncHandler.addToSyncQueue(currentStorageSKU, fileName); // El SyncHandler se encargará de obtener el blob de StorageHandler
 
         } catch (error) {
             console.error("Error al procesar/guardar foto:", error);
@@ -629,6 +664,7 @@ function resetCaptureState() {
         UIHandler.showCameraView(false);
         UIHandler.resetCaptureUI();
         currentProcessingSKU = null;
+        currentStorageSKU = null;
         photoBuffer = [];
         isTakingSecondPhoto = false;
         barcodeScannerInput.value = ""; // Limpiar el input del escáner por si acaso
