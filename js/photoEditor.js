@@ -186,7 +186,7 @@ const PhotoEditor = (() => {
      * @param {HTMLImageElement} watermarkImageElement - El logo watermark ya cargado en un <img>.
      * @param {object} [options] - Opciones para el watermark.
      * @param {string} [options.watermarkPosition='center'] - Posición ('center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'tile').
-     * @param {number} [options.watermarkOpacity=0.4] - Opacidad del watermark (0.0 a 1.0).
+     * @param {number} [options.watermarkOpacity=0.2] - Opacidad del watermark (0.0 a 1.0).
      * @param {number} [options.watermarkScale=0.15] - Escala del watermark relativa al ancho de la imagen base (si no es 'tile').
      * @param {number} [options.padding=0.02] - Padding para posiciones en esquinas.
      * @returns {HTMLCanvasElement} El canvas con el watermark aplicado.
@@ -194,7 +194,7 @@ const PhotoEditor = (() => {
     function _applyWatermarkToCanvas(baseImageElement, watermarkImageElement, options = {}) {
         const {
             watermarkPosition = 'center',
-            watermarkOpacity = 0.4,
+            watermarkOpacity = 0.2,
             watermarkScale = 0.15, // Porcentaje del ancho de la imagen base
             padding: paddingScale = 0.02
         } = options;
