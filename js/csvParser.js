@@ -118,15 +118,22 @@ const CSVParser = (() => {
                     // Construir el objeto producto usando el fieldMap
                     for (const [fieldName, columnIndex] of Object.entries(fieldMap)) {
                         const value = values[columnIndex] !== undefined ? values[columnIndex] : '';
-                        product[fieldName] = _normalizeField(value, fieldName === 'sku' || fieldName === 'upc');
-
-                        if (REQUIRED_FIELDS.includes(fieldName) && !product[fieldName]) {
-                            hasAllRequired = false;
+                        if (fieldName === 'upc') {
+                            // Soportar múltiples UPCs separados por '|'
+                            product.upcs = value
+                                .split('|')
+                                .map(u => _normalizeField(u, true))
+                                .filter(Boolean);
+                        } else {
+                            product[fieldName] = _normalizeField(value, fieldName === 'sku');
+                            if (REQUIRED_FIELDS.includes(fieldName) && !product[fieldName]) {
+                                hasAllRequired = false;
+                            }
                         }
                     }
 
-                    // Asegurar que todos los campos del modelo existan, incluso si no estaban en el CSV (ej. UPC opcional)
-                    if (!product.upc) product.upc = '';
+                    // Asegurar que upcs siempre sea un array (incluso si no estaba en el CSV)
+                    if (!product.upcs) product.upcs = [];
 
 
                     if (hasAllRequired && product.sku) { // SKU es el identificador principal
@@ -179,8 +186,8 @@ const CSVParser = (() => {
         }
         const normalizedCode = inputCode.trim().toUpperCase();
 
-        // 1. Buscar por UPC (si existe y no está vacío)
-        let foundProduct = productCatalogInMemory.find(p => p.upc && p.upc === normalizedCode);
+        // 1. Buscar por UPC (un producto puede tener varios UPCs)
+        let foundProduct = productCatalogInMemory.find(p => Array.isArray(p.upcs) && p.upcs.includes(normalizedCode));
 
         // 2. Si no se encuentra por UPC, buscar por SKU
         if (!foundProduct) {

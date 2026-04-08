@@ -329,9 +329,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        console.log("SKU Escaneado:", scannedSku);
+        console.log("Código escaneado:", scannedSku);
         currentProcessingSKU = scannedSku.trim().toUpperCase();
-        currentStorageSKU = currentProcessingSKU;
+        currentStorageSKU = currentProcessingSKU; // fallback si no se encuentra el producto
 
         let product = null;
         if (productCatalog && productCatalog.length > 0) {
@@ -339,12 +339,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (product) {
-            if (photographedSKUs.has(currentProcessingSKU)) {
+            // Cuando el código escaneado es un UPC, guardar bajo el SKU real del catálogo
+            currentStorageSKU = product.sku;
+            const upcsDisplay = (product.upcs || []).join(', ');
+            if (photographedSKUs.has(product.sku)) {
                 UIHandler.showMessageModal(
                     "Pieza ya Fotografiada",
-                    `El SKU ${currentProcessingSKU} ya tiene una foto. ¿Desea tomarla de nuevo? Si confirma, la foto anterior será reemplazada.`,
+                    `El SKU ${product.sku} ya tiene una foto. ¿Desea tomarla de nuevo? Si confirma, la foto anterior será reemplazada.`,
                     async () => { // Confirm callback
-                        UIHandler.displayProductInfo(product.sku, product.description, product.upc);
+                        UIHandler.displayProductInfo(product.sku, product.description, upcsDisplay);
                         startPhotoSession();
                     },
                     () => { // Cancel callback
@@ -355,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 messageModalConfirmBtn.textContent = 'Reemplazar';
                 return;
             }
-            UIHandler.displayProductInfo(product.sku, product.description, product.upc);
+            UIHandler.displayProductInfo(product.sku, product.description, upcsDisplay);
         } else {
             UIHandler.showMessageModal(
                 "SKU no encontrado",
@@ -364,7 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const newProduct = {
                         sku: currentProcessingSKU,
                         description: 'AGREGADO MANUALMENTE',
-                        upc: ''
+                        upcs: []
                     };
                     productCatalog.push(newProduct);
                     pendingSKUs.add(currentProcessingSKU);
@@ -672,6 +675,7 @@ function resetCaptureState() {
 
     async function handleExportData() {
         UIHandler.showLoading("Preparando exportación...");
+        let url, a;
         try {
             const photoRecords = await StorageHandler.getAllPhotoRecords();
             const catalog = await StorageHandler.getCSVData();
@@ -681,23 +685,40 @@ function resetCaptureState() {
             }
             files.push({ name: 'catalog.json', blob: new Blob([JSON.stringify(catalog)], { type: 'application/json' }) });
             const zipBlob = await Utils.createZip(files);
-            const url = URL.createObjectURL(zipBlob);
-            const a = document.createElement('a');
+            url = URL.createObjectURL(zipBlob);
+            a = document.createElement('a');
             a.href = url;
             a.download = 'fotopieza_export.zip';
             document.body.appendChild(a);
             a.click();
-            setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
         } catch (err) {
             console.error('Error exportando datos:', err);
             UIHandler.showError('Error al exportar datos');
-        } finally {
             UIHandler.hideLoading();
+            return;
         }
+        UIHandler.hideLoading();
 
-        if (confirm('¿Desea borrar la data existente?')) {
-            await StorageHandler.clearAllData();
-            location.reload();
+        // No borramos los datos hasta que el usuario confirme explícitamente que el zip
+        // ya se guardó. Mantenemos el blob URL vivo hasta entonces para que la descarga no se rompa.
+        UIHandler.showMessageModal(
+            "Descarga iniciada",
+            "Verifique que el archivo fotopieza_export.zip se guardó correctamente. SOLO DESPUÉS de confirmar la descarga, presione 'Borrar datos' para eliminar las fotos y el catálogo locales. Si no desea borrar nada, cierre este mensaje.",
+            async () => {
+                await StorageHandler.clearAllData();
+                if (url) URL.revokeObjectURL(url);
+                if (a) a.remove();
+                location.reload();
+            },
+            () => {
+                if (url) URL.revokeObjectURL(url);
+                if (a) a.remove();
+            },
+            true
+        );
+        // Cambiar el texto del botón de confirmación
+        if (messageModalConfirmBtn) {
+            messageModalConfirmBtn.textContent = 'Borrar datos';
         }
     }
 
@@ -733,29 +754,36 @@ function resetCaptureState() {
      */
     function registerServiceWorker() {
         if ('serviceWorker' in navigator) {
-            // Usar window.load es una buena práctica para no retrasar la carga inicial
-            // de la página, pero si la app ya está interactiva después de initializeApp,
-            // está bien registrarlo aquí.
-            window.addEventListener('load', () => { // Opcional: podrías quitar window.addEventListener('load') si ya estás en DOMContentLoaded y quieres que se registre antes
+            window.addEventListener('load', () => {
                 navigator.serviceWorker.register('service-worker.js')
                     .then(registration => {
                         console.log('ServiceWorker registrado con éxito con scope:', registration.scope);
 
-                        // Opcional: Lógica para manejar actualizaciones del Service Worker
+                        // Botón de forzar actualización
+                        const forceUpdateBtn = document.getElementById('forceUpdateBtn');
+                        if (forceUpdateBtn) {
+                            forceUpdateBtn.addEventListener('click', () => {
+                                forceUpdateBtn.disabled = true;
+                                forceUpdateBtn.textContent = 'Buscando...';
+                                registration.update().then(() => {
+                                    if (!registration.waiting) {
+                                        UIHandler.showMessage('La app ya está actualizada.');
+                                    }
+                                    forceUpdateBtn.disabled = false;
+                                    forceUpdateBtn.textContent = 'Buscar Actualización';
+                                });
+                            });
+                        }
+
+                        // Handlers primero, update() al final para evitar race condition
                         registration.onupdatefound = () => {
                             const installingWorker = registration.installing;
-                            if (installingWorker == null) {
-                                return;
-                            }
+                            if (installingWorker == null) return;
                             installingWorker.onstatechange = () => {
                                 if (installingWorker.state === 'installed') {
                                     if (navigator.serviceWorker.controller) {
-                                        console.log('Nuevo contenido disponible.');
-                                        UIHandler.showUpdateNotification(() => {
-                                            installingWorker.postMessage({ type: 'SKIP_WAITING' });
-                                        });
-                                    } else {
-                                        console.log('Contenido cacheado para uso offline.');
+                                        console.log('Nuevo contenido disponible, activando automáticamente...');
+                                        installingWorker.postMessage({ type: 'SKIP_WAITING' });
                                     }
                                 }
                             };
@@ -767,6 +795,9 @@ function resetCaptureState() {
                             refreshing = true;
                             window.location.reload();
                         });
+
+                        // Verificar actualizaciones — al final, después de todos los handlers
+                        registration.update().catch(err => console.warn('SW update check falló:', err));
                     })
                     .catch(error => {
                         console.error('Fallo en el registro del ServiceWorker:', error);

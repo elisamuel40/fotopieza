@@ -53,8 +53,17 @@ const CameraHandler = (() => {
             mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
             videoElement.srcObject = mediaStream;
 
-            // videoElement.play() devuelve una promesa que se resuelve cuando la reproducción comienza
             await videoElement.play();
+
+            // Intentar aplicar zoom mínimo para campo de visión más amplio
+            const videoTrack = mediaStream.getVideoTracks()[0];
+            if (videoTrack) {
+                const capabilities = videoTrack.getCapabilities();
+                if (capabilities.zoom) {
+                    await videoTrack.applyConstraints({ advanced: [{ zoom: capabilities.zoom.min }] });
+                    console.log(`CameraHandler: zoom aplicado al mínimo (${capabilities.zoom.min})`);
+                }
+            }
 
             // Ajustar tamaño del canvas usando las dimensiones reales del video
             photoCanvasElement.width = videoElement.videoWidth;

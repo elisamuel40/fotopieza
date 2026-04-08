@@ -271,3 +271,65 @@ footer {
     padding: 5px;
     background-color: #f9f9f9;
 }
+
+/* --- Toggle de teclado para inputs de escaneo (Zebra handhelds) --- */
+/* Ver js/scanInput.js para el porqué. */
+.scan-input-wrapper {
+    position: relative;
+    display: inline-flex;
+    width: 100%;
+    align-items: stretch;
+}
+
+.scan-input-wrapper > .form-control {
+    padding-right: 52px; /* deja espacio para el botón embebido */
+}
+
+.scan-input-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    color: var(--secondary-color);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Variante embebida cuando NO hay input-group: posicionada sobre el input. */
+.scan-input-wrapper > .scan-input-toggle {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    border-radius: 0.25rem;
+    border-color: transparent;
+    background-color: transparent;
+}
+
+/* Variante dentro de un .input-group de Bootstrap: se comporta como otro botón. */
+.scan-input-toggle.scan-input-toggle--group {
+    margin-bottom: 0; /* anula el .btn { margin-bottom } global */
+    margin-right: 0;
+}
+
+.scan-input-toggle.active,
+.scan-input-toggle[aria-pressed="true"] {
+    background-color: var(--warning-color);
+    color: var(--text-color);
+    border-color: var(--warning-color);
+}
+
+.scan-input-toggle:focus {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+}
+
+/* Indicador sutil cuando el teclado está activo en el campo. */
+.scan-input-keyboard-on {
+    background-color: #fff8e1;
+}
