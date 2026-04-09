@@ -156,10 +156,13 @@ const StorageHandler = (() => {
         return new Promise((resolve, reject) => {
             const transaction = dbInstance.transaction([PHOTO_STORE_NAME], 'readonly');
             const store = transaction.objectStore(PHOTO_STORE_NAME);
-            const index = store.index('synced_idx'); // Usar el índice para eficiencia
-            const request = index.getAll(false); // Obtener todos los que tengan synced: false
+            // Booleanos no son keys válidas en IndexedDB, así que filtramos en memoria
+            const request = store.getAll();
 
-            request.onsuccess = () => resolve(request.result || []);
+            request.onsuccess = () => {
+                const all = request.result || [];
+                resolve(all.filter(r => r && r.synced === false));
+            };
             request.onerror = (event) => {
                 console.error("Error al obtener fotos pendientes:", event.target.error);
                 reject(event.target.error);

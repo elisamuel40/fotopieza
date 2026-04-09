@@ -25,6 +25,10 @@ const SyncHandler = (() => {
                     password: initialConfig.ftpConfig?.pass, // CUIDADO: manejar con seguridad
                     path: initialConfig.ftpConfig?.path || 'uploads/', // Directorio remoto por defecto
                     backendUrl: initialConfig.ftpConfig?.backendUrl || '/api/upload-ftp.php' // URL del script backend
+                },
+                erp: {
+                    baseUrl: (initialConfig.erpBaseUrl || '').replace(/\/+$/, ''),
+                    apiKey: initialConfig.erpApiKey || ''
                 }
             }[initialConfig.cloudService] || {});
         }
@@ -50,6 +54,10 @@ const SyncHandler = (() => {
                     password: newConfig.ftpConfig?.pass,
                     path: newConfig.ftpConfig?.path || 'uploads/',
                     backendUrl: newConfig.ftpConfig?.backendUrl || '/api/upload-ftp.php'
+                },
+                erp: {
+                    baseUrl: (newConfig.erpBaseUrl || '').replace(/\/+$/, ''),
+                    apiKey: newConfig.erpApiKey || ''
                 }
             }[newConfig.cloudService] || {});
         } else {
@@ -95,16 +103,22 @@ const SyncHandler = (() => {
             let success = false;
             switch (syncMethod) {
                 case 'gdrive':
-                    if (!credentials.gdrive?.accessToken) throw new Error("Falta accessToken de Google Drive.");
-                    success = await uploadToGoogleDrive(photoBlob, filename, credentials.gdrive.accessToken);
+                    if (!credentials.accessToken) throw new Error("Falta accessToken de Google Drive.");
+                    success = await uploadToGoogleDrive(photoBlob, filename, credentials.accessToken);
                     break;
                 case 'dropbox':
-                    if (!credentials.dropbox?.accessToken) throw new Error("Falta accessToken de Dropbox.");
-                    success = await uploadToDropbox(photoBlob, filename, credentials.dropbox.accessToken);
+                    if (!credentials.accessToken) throw new Error("Falta accessToken de Dropbox.");
+                    success = await uploadToDropbox(photoBlob, filename, credentials.accessToken);
                     break;
                 case 'ftp':
-                    if (!credentials.ftp?.backendUrl) throw new Error("Falta URL del backend para FTP.");
-                    success = await uploadToFTP(photoBlob, filename, credentials.ftp);
+                    if (!credentials.backendUrl) throw new Error("Falta URL del backend para FTP.");
+                    success = await uploadToFTP(photoBlob, filename, credentials);
+                    break;
+                case 'erp':
+                    if (!credentials.baseUrl || !credentials.apiKey) {
+                        throw new Error("Falta URL del ERP o API key.");
+                    }
+                    success = await uploadToERP(photoBlob, sku, credentials);
                     break;
                 default:
                     console.warn("Método de sincronización no válido o no configurado.");
@@ -317,7 +331,7 @@ const SyncHandler = (() => {
 
     async function uploadToDropbox(photoBlob, filename, accessToken) {
         const dropboxApiArg = JSON.stringify({
-            path: `/${credentials.dropbox?.path || 'AppPhotos'}/${filename}`, // Ruta en Dropbox, configurable
+            path: `/${credentials.path || 'AppPhotos'}/${filename}`, // Ruta en Dropbox, configurable
             mode: 'overwrite', // o 'add'
             autorename: false,
             mute: false,
@@ -397,6 +411,53 @@ const SyncHandler = (() => {
         }
     }
 
+    async function uploadToERP(photoBlob, sku, erpCredentials) {
+        if (!erpCredentials?.baseUrl || !erpCredentials?.apiKey) {
+            console.error("uploadToERP: faltan credenciales ERP.");
+            return false;
+        }
+        if (!sku) {
+            console.error("uploadToERP: SKU vacío.");
+            return false;
+        }
+
+        const url = `${erpCredentials.baseUrl}/fotopieza_api.php?a=photo&sku=${encodeURIComponent(sku)}`;
+        const formData = new FormData();
+        formData.append('photo', photoBlob, `${sku}.jpg`);
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${erpCredentials.apiKey}`
+                    // No setear Content-Type: el browser lo hace con el boundary correcto
+                },
+                body: formData
+            });
+
+            const result = await response.json().catch(() => null);
+
+            if (response.ok && result?.success) {
+                console.log(`Foto ${sku} subida al ERP. Path: ${result.path}`);
+                return true;
+            }
+
+            const errMsg = result?.error || `HTTP ${response.status}`;
+            console.error(`Error al subir foto al ERP (${response.status}): ${errMsg}`);
+            _notifyUI(`Error ERP: ${errMsg}`);
+
+            // 401: avisar de credenciales inválidas
+            if (response.status === 401) {
+                _notifyUI("API key del ERP inválida o expirada.");
+            }
+            // 429: rate limit — devolver false para reintentar después
+            return false;
+        } catch (error) {
+            console.error("Error de red subiendo al ERP:", error);
+            throw error;
+        }
+    }
+
     function _notifyUI(message) {
         if (uiUpdateCallback) {
             uiUpdateCallback(message);
@@ -417,6 +478,7 @@ const SyncHandler = (() => {
         // Las hago públicas por si se quiere probarlas individualmente, pero _uploadSinglePhoto es el punto de entrada.
         uploadToGoogleDrive,
         uploadToDropbox,
-        uploadToFTP
+        uploadToFTP,
+        uploadToERP
     };
 })();

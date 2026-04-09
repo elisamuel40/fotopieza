@@ -52,6 +52,14 @@
                         <input class="form-control" type="file" id="csvFile" accept=".csv">
                         <div id="csvStatus" class="form-text">Status: No cargado. Columnas: SKU, Descripción, UPC.</div>
                     </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="erpBaseUrl" class="form-label">2. Servidor ERP:</label>
+                        <input type="url" class="form-control mb-2" id="erpBaseUrl" placeholder="https://cliente1.eliterp.com" autocomplete="off">
+                        <label for="erpApiKey" class="form-label">API Key del Tenant:</label>
+                        <input type="password" class="form-control mb-2" id="erpApiKey" placeholder="elitp_..." autocomplete="off">
+                        <button id="downloadCatalogBtn" class="btn btn-outline-primary btn-sm" type="button">Descargar Catálogo del ERP</button>
+                        <div id="erpStatus" class="form-text mt-1"></div>
+                    </div>
                     <div class="col-md-6 mb-3" style="display:none;">
                         <label for="cloudService" class="form-label">2. Servicio de Sincronización:</label>
                         <select class="form-select" id="cloudService">
@@ -59,6 +67,7 @@
                             <option value="gdrive">Google Drive</option>
                             <option value="dropbox">Dropbox</option>
                             <option value="ftp">FTP</option>
+                            <option value="erp">ERP</option>
                         </select>
                         <div id="cloudApiServiceKeySection" class="mt-2" style="display: none;">
                              <label for="cloudApiKey" class="form-label">Token/Clave API:</label>
@@ -226,7 +235,7 @@
 
     <!-- Footer -->
     <footer class="bg-light text-center text-muted p-3 mt-4">
-        <p>&copy; <span id="currentYear"></span> Almacén de Autopartes PWA. v1.12</p>
+        <p>&copy; <span id="currentYear"></span> Almacén de Autopartes PWA. v1.15</p>
     </footer>
 
     <!-- Bootstrap JS Bundle (Popper.js included) -->

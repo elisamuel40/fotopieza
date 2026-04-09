@@ -5,8 +5,10 @@ const ConfigManager = (() => {
 
     const DEFAULT_CONFIG = {
         csvLoaded: false, // Para saber si ya se cargó un CSV alguna vez
-        cloudService: 'none', // 'none', 'gdrive', 'dropbox', 'ftp'
+        cloudService: 'none', // 'none', 'gdrive', 'dropbox', 'ftp', 'erp'
         cloudApiKey: '', // Para Google Drive o Dropbox accessToken, Photoroom API Key
+        erpBaseUrl: '', // Base URL del tenant ERP, ej. https://cliente1.eliterp.com
+        erpApiKey: '', // Bearer token del tenant
         ftpConfig: {
             host: '',
             user: '',

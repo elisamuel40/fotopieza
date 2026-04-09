@@ -12,6 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const ftpHostInput = document.getElementById('ftpHost');
     const ftpUserInput = document.getElementById('ftpUser');
     const ftpPasswordInput = document.getElementById('ftpPassword');
+    const erpBaseUrlInput = document.getElementById('erpBaseUrl');
+    const erpApiKeyInput = document.getElementById('erpApiKey');
+    const downloadCatalogBtn = document.getElementById('downloadCatalogBtn');
     const selectedServiceStatusDiv = document.getElementById('selectedServiceStatus');
     const watermarkFileInput = document.getElementById('watermarkFile');
     const watermarkPreviewImg = document.getElementById('watermarkPreview');
@@ -206,6 +209,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         forceSyncBtn.addEventListener('click', () => SyncHandler.forceSyncNow());
 
+        if (downloadCatalogBtn) {
+            downloadCatalogBtn.addEventListener('click', handleDownloadCatalogFromERP);
+        }
+
         // Listeners para los inputs de API keys/FTP
         [cloudApiKeyInput, photoroomApiKeyInput, ftpHostInput, ftpUserInput, ftpPasswordInput].forEach(input => {
             input.addEventListener('change', (e) => {
@@ -222,6 +229,12 @@ document.addEventListener('DOMContentLoaded', () => {
         UIHandler.showLoading("Guardando configuración...");
         appConfig.cloudService = cloudServiceSelect.value;
         appConfig.cloudApiKey = cloudApiKeyInput.value.trim();
+        appConfig.erpBaseUrl = erpBaseUrlInput.value.trim().replace(/\/+$/, '');
+        appConfig.erpApiKey = erpApiKeyInput.value.trim();
+        // Si el usuario llenó la config del ERP, activar el método de sync 'erp'
+        if (appConfig.erpBaseUrl && appConfig.erpApiKey) {
+            appConfig.cloudService = 'erp';
+        }
         appConfig.ftpConfig = {
             host: ftpHostInput.value.trim(),
             user: ftpUserInput.value.trim(),
@@ -299,6 +312,75 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error("Error al procesar CSV:", error);
             UIHandler.showError(`Error al procesar CSV: ${error.message}`);
             UIHandler.setCSVStatus(false, 0);
+        } finally {
+            UIHandler.hideLoading();
+        }
+    }
+
+    // --- DESCARGA DE CATÁLOGO DESDE ERP ---
+    async function handleDownloadCatalogFromERP() {
+        // Tomar valores actuales de la UI (puede no estar guardado todavía)
+        const baseUrl = (erpBaseUrlInput.value || '').trim().replace(/\/+$/, '');
+        const apiKey = (erpApiKeyInput.value || '').trim();
+
+        if (!baseUrl || !apiKey) {
+            UIHandler.setErpStatus("Falta URL del ERP o API key.", 'error');
+            UIHandler.showError("Configura la URL del ERP y la API key antes de descargar el catálogo.");
+            return;
+        }
+
+        UIHandler.showLoading("Descargando catálogo del ERP...");
+        UIHandler.setErpStatus("Conectando al ERP...", 'info');
+        try {
+            const url = `${baseUrl}/fotopieza_api.php?a=catalog&only_pending=1`;
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${apiKey}` }
+            });
+
+            if (!response.ok) {
+                let errMsg = `HTTP ${response.status}`;
+                try {
+                    const errBody = await response.json();
+                    if (errBody?.error) errMsg = `${errMsg}: ${errBody.error}`;
+                } catch (_) { /* respuesta no JSON */ }
+                throw new Error(errMsg);
+            }
+
+            const data = await response.json();
+            const products = Array.isArray(data?.products) ? data.products : [];
+
+            // Normalizar al formato que csvParser espera: { sku, description, upcs[] }
+            // El sku del ERP YA viene como "{LINE} {SKU}", lo tratamos como string opaco.
+            const normalized = products.map(p => ({
+                sku: (p.sku || '').toString().trim().toUpperCase(),
+                description: (p.description || '').toString().trim(),
+                upcs: Array.isArray(p.upcs)
+                    ? p.upcs.map(u => (u || '').toString().trim().toUpperCase()).filter(Boolean)
+                    : []
+            })).filter(p => p.sku);
+
+            productCatalog = normalized;
+            CSVParser.loadCSVToMemory(productCatalog);
+            await StorageHandler.saveCSVData(productCatalog);
+            await processLoadedCatalog();
+            UIHandler.setCSVStatus(true, productCatalog.length);
+            UIHandler.showCaptureSection();
+
+            // Persistir credenciales y activar el método 'erp'
+            appConfig.erpBaseUrl = baseUrl;
+            appConfig.erpApiKey = apiKey;
+            appConfig.cloudService = 'erp';
+            await ConfigManager.saveSettings(appConfig);
+            SyncHandler.updateConfig(appConfig);
+
+            UIHandler.setErpStatus(`Catálogo cargado: ${productCatalog.length} productos pendientes.`, 'success');
+            UIHandler.showMessage(`Catálogo del ERP descargado: ${productCatalog.length} productos.`, "Éxito");
+            UIHandler.focusManualSkuInput();
+        } catch (error) {
+            console.error("Error al descargar catálogo del ERP:", error);
+            UIHandler.setErpStatus(`Error: ${error.message}`, 'error');
+            UIHandler.showError(`No se pudo descargar el catálogo: ${error.message}`);
         } finally {
             UIHandler.hideLoading();
         }
@@ -517,7 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UIHandler.showError(`Error al guardar: ${error.message}`);
         } finally {
             UIHandler.hideLoading();
-            UIHandler.focusBarcodeScanner();
+            UIHandler.focusManualSkuInput();
         }
     }
 

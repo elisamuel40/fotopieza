@@ -23,6 +23,10 @@ const UIHandler = (() => {
             ftpHostInput: document.getElementById('ftpHost'),
             ftpUserInput: document.getElementById('ftpUser'),
             ftpPasswordInput: document.getElementById('ftpPassword'),
+            erpBaseUrlInput: document.getElementById('erpBaseUrl'),
+            erpApiKeyInput: document.getElementById('erpApiKey'),
+            downloadCatalogBtn: document.getElementById('downloadCatalogBtn'),
+            erpStatusDiv: document.getElementById('erpStatus'),
             selectedServiceStatusDiv: document.getElementById('selectedServiceStatus'),
             watermarkFileInput: document.getElementById('watermarkFile'),
             watermarkPreviewImg: document.getElementById('watermarkPreview'),
@@ -214,6 +218,8 @@ const UIHandler = (() => {
         if (elements.ftpHostInput) elements.ftpHostInput.value = config.ftpConfig?.host || '';
         if (elements.ftpUserInput) elements.ftpUserInput.value = config.ftpConfig?.user || '';
         if (elements.ftpPasswordInput) elements.ftpPasswordInput.value = config.ftpConfig?.pass || '';
+        if (elements.erpBaseUrlInput) elements.erpBaseUrlInput.value = config.erpBaseUrl || '';
+        if (elements.erpApiKeyInput) elements.erpApiKeyInput.value = config.erpApiKey || '';
         if (elements.enableBgRemovalCheckbox) elements.enableBgRemovalCheckbox.checked = !!config.enableBackgroundRemoval;
         if (elements.photoroomApiKeyInput) elements.photoroomApiKeyInput.value = config.photoroomApiKey || '';
         if (elements.enableWatermarkCheckbox) elements.enableWatermarkCheckbox.checked = !!config.enableWatermark;
@@ -243,6 +249,15 @@ const UIHandler = (() => {
 
     function updatePhotoroomUI(isEnabled) {
         elements.photoroomApiKeySection.style.display = isEnabled ? 'block' : 'none';
+    }
+
+    function setErpStatus(message, type = 'info') {
+        if (!elements.erpStatusDiv) return;
+        elements.erpStatusDiv.textContent = message || '';
+        elements.erpStatusDiv.classList.remove('text-success', 'text-danger', 'text-muted');
+        if (type === 'success') elements.erpStatusDiv.classList.add('text-success');
+        else if (type === 'error') elements.erpStatusDiv.classList.add('text-danger');
+        else elements.erpStatusDiv.classList.add('text-muted');
     }
 
     function setCSVStatus(isLoaded, count = 0) {
@@ -325,6 +340,13 @@ const UIHandler = (() => {
         if (elements.barcodeScannerInput) {
             elements.barcodeScannerInput.focus();
             elements.barcodeScannerInput.value = ''; // Limpiar por si acaso
+        }
+    }
+
+    function focusManualSkuInput() {
+        if (elements.manualSkuInput) {
+            elements.manualSkuInput.value = '';
+            elements.manualSkuInput.focus();
         }
     }
 
@@ -506,10 +528,12 @@ const UIHandler = (() => {
         updateCloudServiceUI,
         updatePhotoroomUI,
         setCSVStatus,
+        setErpStatus,
         setWatermarkPreview,
         showCaptureSection,
         hideCaptureSection,
         focusBarcodeScanner,
+        focusManualSkuInput,
         displayProductInfo,
         clearProductInfo,
         showCameraView,

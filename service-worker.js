@@ -1,6 +1,6 @@
 // service-worker.js
 
-const CACHE_NAME = 'autopartes-pwa-v1.12';
+const CACHE_NAME = 'autopartes-pwa-v1.15';
 
 // Solo cacheamos assets verdaderamente estáticos (imágenes, fuentes)
 // HTML, CSS y JS siempre van a la red primero
