@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#333333">
+    <title>Configuracion - FotoPieza</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/icons/icon-48x48.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192x192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FotoPieza">
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <main class="container-fluid page-content">
+
+        <!-- Card 1: Catalogo -->
+        <section class="card mb-3">
+            <div class="card-header">Catalogo de Productos</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="csvFile" class="form-label">Cargar Listado (CSV):</label>
+                        <input class="form-control" type="file" id="csvFile" accept=".csv">
+                        <div id="csvStatus" class="form-text">Estado: No cargado.</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="erpBaseUrl" class="form-label">Servidor ERP:</label>
+                        <input type="url" class="form-control mb-2" id="erpBaseUrl" placeholder="https://cliente1.eliterp.com" autocomplete="off">
+                        <label for="erpApiKey" class="form-label">API Key del Tenant:</label>
+                        <input type="password" class="form-control mb-2" id="erpApiKey" placeholder="elitp_..." autocomplete="off">
+                        <button id="downloadCatalogBtn" class="btn btn-outline-primary btn-sm" type="button">Descargar Catalogo del ERP</button>
+                        <div id="erpStatus" class="form-text mt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Card 2: Sync Service -->
+        <section class="card mb-3">
+            <div class="card-header">Servicio de Sincronizacion</div>
+            <div class="card-body">
+                <label for="cloudService" class="form-label">Servicio:</label>
+                <select class="form-select mb-2" id="cloudService">
+                    <option value="none" selected>Ninguno (Solo Local)</option>
+                    <option value="gdrive">Google Drive</option>
+                    <option value="dropbox">Dropbox</option>
+                    <option value="ftp">FTP</option>
+                    <option value="erp">ERP</option>
+                </select>
+                <div id="cloudApiServiceKeySection" class="mt-2" style="display:none;">
+                    <label for="cloudApiKey" class="form-label">Token/Clave API:</label>
+                    <input type="text" class="form-control" id="cloudApiKey" placeholder="API Key/Token">
+                </div>
+                <div id="ftpConfigSection" class="mt-2" style="display:none;">
+                    <input type="text" class="form-control mb-1" id="ftpHost" placeholder="Host FTP">
+                    <input type="text" class="form-control mb-1" id="ftpUser" placeholder="Usuario FTP">
+                    <input type="password" class="form-control" id="ftpPassword" placeholder="Contrasena FTP">
+                </div>
+                <div id="selectedServiceStatus" class="form-text">Servicio actual: Ninguno.</div>
+            </div>
+        </section>
+
+        <!-- Card 3: Watermark -->
+        <section class="card mb-3">
+            <div class="card-header">Watermark</div>
+            <div class="card-body">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="enableWatermark">
+                    <label class="form-check-label" for="enableWatermark">Activar Watermark</label>
+                </div>
+                <div id="watermarkSettings" style="display:none;">
+                    <label for="watermarkFile" class="form-label">Logo (PNG/JPEG):</label>
+                    <input class="form-control mb-2" type="file" id="watermarkFile" accept="image/png, image/jpeg">
+                    <img id="watermarkPreview" src="#" alt="Preview" class="mb-2" style="max-height:50px; display:none;">
+                    <label for="watermarkPosition" class="form-label">Posicion:</label>
+                    <select id="watermarkPosition" class="form-select mb-2">
+                        <option value="center">Centro</option>
+                        <option value="top-left">Arriba Izquierda</option>
+                        <option value="top-right">Arriba Derecha</option>
+                        <option value="bottom-left">Abajo Izquierda</option>
+                        <option value="bottom-right">Abajo Derecha</option>
+                    </select>
+                    <label for="watermarkScale" class="form-label">Tamano:</label>
+                    <input type="range" class="form-range" id="watermarkScale" min="0.05" max="0.5" step="0.01">
+                    <small>Escala: <span id="watermarkScaleValue">0.15</span></small>
+                    <label for="watermarkOpacity" class="form-label mt-2">Opacidad:</label>
+                    <input type="range" class="form-range" id="watermarkOpacity" min="0" max="1" step="0.05">
+                    <small>Opacidad: <span id="watermarkOpacityValue">0.4</span></small>
+                    <canvas id="watermarkPreviewCanvas" width="200" height="150" class="border mt-2 w-100"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Card 4: Photo Processing -->
+        <section class="card mb-3">
+            <div class="card-header">Procesamiento de Fotos</div>
+            <div class="card-body">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="enableBackgroundRemoval">
+                    <label class="form-check-label" for="enableBackgroundRemoval">Remover Fondo (API Photoroom)</label>
+                </div>
+                <div id="photoroomApiKeySection" class="mt-2" style="display:none;">
+                    <label for="photoroomApiKey" class="form-label">Photoroom API Key:</label>
+                    <input type="text" class="form-control" id="photoroomApiKey" placeholder="API Key de Photoroom">
+                </div>
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch" id="takeTwoPhotos">
+                    <label class="form-check-label" for="takeTwoPhotos">Tomar dos fotos (miniatura)</label>
+                </div>
+            </div>
+        </section>
+
+        <!-- Actions -->
+        <div class="d-flex gap-2 mb-4">
+            <button id="saveSettingsBtn" class="btn btn-primary">Guardar Configuracion</button>
+            <button id="resetSettingsBtn" class="btn btn-outline-danger">Restablecer</button>
+        </div>
+
+    </main>
+
+    <!-- Modal -->
+    <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="messageModalLabel">Mensaje</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body" id="messageModalBody">...</div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button><button type="button" id="messageModalConfirmBtn" class="btn btn-primary" style="display:none;">Confirmar</button></div>
+        </div></div>
+    </div>
+    <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/ConfigManager.js"></script>
+    <script src="js/storageHandler.js"></script>
+    <script src="js/csvParser.js"></script>
+    <script src="js/navbar.js"></script>
+    <script src="js/uiCommon.js"></script>
+    <script src="js/setupPage.js"></script>
+</body>
+</html>
