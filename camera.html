@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#333333">
+    <title>Camara - FotoPieza</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/icons/icon-48x48.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192x192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FotoPieza">
+</head>
+<body class="camera-page">
+
+    <div id="navbar-container"></div>
+
+    <main class="camera-layout">
+        <!-- Hidden barcode scanner input -->
+        <input type="text" id="barcodeScannerInput" style="opacity:0; position:absolute; left:-9999px;" aria-label="Entrada de codigo de barras">
+
+        <!-- Product info bar (compact) -->
+        <div id="productInfoBar" class="camera-product-info" style="display:none;">
+            <strong id="currentSkuDisplay">---</strong>
+            <span id="productDescriptionDisplay"></span>
+            <span id="upcDisplay" class="text-muted" style="display:none;">UPC: <span></span></span>
+        </div>
+
+        <!-- SKU input -->
+        <div class="camera-sku-input">
+            <div class="input-group" id="manualSkuGroup">
+                <input type="text" id="manualSkuInput" class="form-control scan-input" inputmode="none" autocomplete="off" placeholder="Escanear o ingresar SKU">
+                <button id="manualSkuBtn" class="btn btn-outline-primary" type="button">Cargar</button>
+            </div>
+        </div>
+
+        <!-- Camera viewport (fills remaining space) -->
+        <div id="cameraArea" class="camera-viewport">
+            <video id="cameraFeed" autoplay playsinline muted style="display:none;"></video>
+            <img id="photoPreview" src="assets/images/placeholder-image.svg" alt="Vista previa">
+            <canvas id="photoCanvas" style="display:none;"></canvas>
+        </div>
+
+        <!-- Bottom control bar -->
+        <div class="camera-controls">
+            <div id="cameraControls" class="btn-group w-100" role="group">
+                <button id="takePhotoBtn" class="btn btn-success btn-lg" style="display:none;">Foto <span id="photoCounter"></span></button>
+                <button id="previewPhotoBtn" class="btn btn-info btn-lg" style="display:none;">Preview</button>
+                <button id="confirmPhotoBtn" class="btn btn-primary btn-lg" style="display:none;">Guardar</button>
+            </div>
+            <div id="postCaptureControls" class="btn-group w-100 mt-1" role="group">
+                <button id="retakePhotoBtn" class="btn btn-warning" style="display:none;">Retomar</button>
+                <button id="cancelPieceBtn" class="btn btn-danger" style="display:none;">Omitir</button>
+                <button id="skipPieceBtn" class="btn btn-secondary" style="display:none;">No Encontrada</button>
+                <button id="skipSecondPhotoBtn" class="btn btn-secondary" style="display:none;">Omitir Foto 2</button>
+            </div>
+            <div id="photoInstructions" class="form-text text-center mt-1">Escanee el codigo de barras para comenzar.</div>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="messageModalLabel">Mensaje</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="messageModalBody">...</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" id="messageModalConfirmBtn" class="btn btn-primary" style="display:none;">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/scanInput.js"></script>
+    <script src="js/ConfigManager.js"></script>
+    <script src="js/storageHandler.js"></script>
+    <script src="js/csvParser.js"></script>
+    <script src="js/cameraHandler.js"></script>
+    <script src="js/photoEditor.js"></script>
+    <script src="js/syncHandler.js"></script>
+    <script src="js/barcodeScannerHandler.js"></script>
+    <script src="js/navbar.js"></script>
+    <script src="js/uiCommon.js"></script>
+    <script src="js/cameraPage.js"></script>
+</body>
+</html>
