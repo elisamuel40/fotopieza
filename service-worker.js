@@ -1,11 +1,15 @@
 // service-worker.js
 
-const CACHE_NAME = 'autopartes-pwa-v1.15';
+const CACHE_NAME = 'autopartes-pwa-v2.0';
 
-// Solo cacheamos assets verdaderamente estáticos (imágenes, fuentes)
-// HTML, CSS y JS siempre van a la red primero
+// Pre-cache static assets and the new HTML pages
 const STATIC_ASSETS = [
-    'assets/images/placeholder-image.svg'
+    'assets/images/placeholder-image.svg',
+    'camera.html',
+    'setup.html',
+    'data.html',
+    'js/navbar.js',
+    'js/uiCommon.js'
 ];
 
 self.addEventListener('install', (event) => {
