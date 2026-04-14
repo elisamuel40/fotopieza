@@ -127,6 +127,7 @@ const SyncHandler = (() => {
 
             if (success) {
                 await StorageHandler.markAsSynced(sku);
+                _logSyncEvent('success', sku, `${filename} sincronizado via ${syncMethod}`);
                 _notifyUI(`${filename} sincronizado y marcado.`);
                 console.log(`${filename} subido y marcado como sincronizado.`);
 
@@ -138,11 +139,13 @@ const SyncHandler = (() => {
                 return true;
             } else {
                 _notifyUI(`Fallo al sincronizar ${filename}. Se reintentará.`);
+                _logSyncEvent('error', sku, `Fallo al sincronizar ${filename} via ${syncMethod}`);
                 console.error(`Fallo al subir ${filename} al servicio: ${syncMethod}.`);
                 return false;
             }
         } catch (error) {
             _notifyUI(`Error sincronizando ${filename}: ${error.message}.`);
+            _logSyncEvent('error', sku, `Error sincronizando ${filename}: ${error.message}`);
             console.error(`Error durante la subida de ${filename} (${syncMethod}):`, error);
             return false;
         }
@@ -167,6 +170,7 @@ const SyncHandler = (() => {
 
         isSyncing = true;
         _notifyUI("Iniciando sincronización de pendientes...");
+        _logSyncEvent('info', null, `Sincronizacion iniciada: ${syncMethod}`);
 
         const pendingPhotos = await StorageHandler.getPendingPhotos();
         if (pendingPhotos.length === 0) {
@@ -206,6 +210,7 @@ const SyncHandler = (() => {
             message: `Sincronización completada. Éxito: ${successCount}, Fallos: ${failedCount}`
         };
         _notifyUI(summary.message);
+        _logSyncEvent('info', null, summary.message);
         console.log("Resumen de sincronización:", summary);
         return summary;
     }
@@ -219,6 +224,7 @@ const SyncHandler = (() => {
             return;
         }
         _notifyUI("Forzando sincronización...");
+        _logSyncEvent('info', null, 'Sincronizacion forzada manualmente');
         return await syncPendingPhotos();
     }
 
@@ -464,6 +470,41 @@ const SyncHandler = (() => {
         }
     }
 
+    // --- Sync Log ---
+    const SYNC_LOG_KEY = 'fotopieza_sync_log';
+    const SYNC_LOG_MAX = 100;
+
+    function _logSyncEvent(type, sku, message) {
+        try {
+            const log = JSON.parse(localStorage.getItem(SYNC_LOG_KEY) || '[]');
+            log.push({
+                timestamp: new Date().toISOString(),
+                type: type, // 'success', 'error', 'info'
+                sku: sku || null,
+                message: message
+            });
+            // Circular: keep only last SYNC_LOG_MAX entries
+            while (log.length > SYNC_LOG_MAX) {
+                log.shift();
+            }
+            localStorage.setItem(SYNC_LOG_KEY, JSON.stringify(log));
+        } catch (e) {
+            console.warn('Error writing sync log:', e);
+        }
+    }
+
+    function getSyncLog() {
+        try {
+            return JSON.parse(localStorage.getItem(SYNC_LOG_KEY) || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function clearSyncLog() {
+        localStorage.removeItem(SYNC_LOG_KEY);
+    }
+
     // Exponer la interfaz pública del módulo
     return {
         init,
@@ -474,8 +515,8 @@ const SyncHandler = (() => {
         addToSyncQueue,
         startAutoSync,
         stopAutoSync,
-        // Las funciones de subida específicas podrían ser privadas si solo se usan internamente.
-        // Las hago públicas por si se quiere probarlas individualmente, pero _uploadSinglePhoto es el punto de entrada.
+        getSyncLog,
+        clearSyncLog,
         uploadToGoogleDrive,
         uploadToDropbox,
         uploadToFTP,
