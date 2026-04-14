@@ -76,7 +76,7 @@ main.container-fluid {
     position: relative; /* Para el placeholder o mensajes encima */
     aspect-ratio: 4 / 3; /* Forzar relación 4:3 */
     width: 100%;
-    max-width: 600px;
+
     display: flex;
     justify-content: center;
     align-items: center;
@@ -332,4 +332,75 @@ footer {
 /* Indicador sutil cuando el teclado está activo en el campo. */
 .scan-input-keyboard-on {
     background-color: #fff8e1;
+}
+
+/* --- Multi-page layout --- */
+
+/* Navbar padding for fixed-top */
+.page-content {
+    padding-top: 70px;
+}
+
+/* Camera page: full-height layout */
+.camera-page {
+    overflow: hidden;
+    height: 100vh;
+}
+
+.camera-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding-top: 56px; /* navbar height */
+}
+
+.camera-product-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.camera-sku-input {
+    padding: 0.4rem 0.75rem;
+    flex-shrink: 0;
+}
+
+.camera-viewport {
+    flex-grow: 1;
+    background-color: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    min-height: 0; /* allow flex shrink */
+}
+
+.camera-viewport video,
+.camera-viewport img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.camera-controls {
+    flex-shrink: 0;
+    padding: 0.5rem 0.75rem;
+    background: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+}
+
+/* Navbar icon styling */
+.navbar-icon {
+    font-size: 1.1rem;
+}
+
+/* Override old header for pages that use navbar instead */
+.camera-page header,
+.camera-page footer {
+    display: none;
 }
