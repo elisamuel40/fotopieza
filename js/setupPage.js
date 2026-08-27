@@ -30,14 +30,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const watermarkOpacityValue = document.getElementById('watermarkOpacityValue');
     const watermarkPreviewCanvas = document.getElementById('watermarkPreviewCanvas');
     const enableBgRemovalCheckbox = document.getElementById('enableBackgroundRemoval');
-    const photoroomApiKeySection = document.getElementById('photoroomApiKeySection');
-    const photoroomApiKeyInput = document.getElementById('photoroomApiKey');
+    const bgRemovalSettingsDiv = document.getElementById('bgRemovalSettings');
+    const bgRemovalProviderSelect = document.getElementById('bgRemovalProvider');
+    const bgApiKeyLabel = document.getElementById('bgApiKeyLabel');
+    const bgApiKeyInput = document.getElementById('bgApiKey');
+    const bgApiKeyHelp = document.getElementById('bgApiKeyHelp');
     const takeTwoPhotosCheckbox = document.getElementById('takeTwoPhotos');
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
     const resetSettingsBtn = document.getElementById('resetSettingsBtn');
 
     const PLACEHOLDER_IMAGE_SRC = 'assets/images/placeholder-image.png';
+    const BG_PROVIDER_UI = {
+        myhandy: {
+            label: 'API Key de myhandy.tools (opcional):',
+            placeholder: 'Vacio = usar la key del servidor',
+            help: 'Si se deja vacio, se usa la key configurada en el servidor de fotopieza.'
+        },
+        photoroom: {
+            label: 'Photoroom API Key:',
+            placeholder: 'API Key de Photoroom',
+            help: 'Obligatoria para usar Photoroom.'
+        }
+    };
     let appConfig = {};
+    // Keys por proveedor; el campo de texto muestra la del proveedor seleccionado.
+    let bgApiKeys = { myhandy: '', photoroom: '' };
+    let bgCurrentProvider = 'myhandy';
 
     async function init() {
         UICommon.showLoading("Cargando configuracion...");
@@ -59,7 +77,12 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadCatalogBtn.addEventListener('click', handleDownloadCatalogFromERP);
         cloudServiceSelect.addEventListener('change', () => updateCloudServiceUI(cloudServiceSelect.value));
         enableBgRemovalCheckbox.addEventListener('change', () => {
-            photoroomApiKeySection.style.display = enableBgRemovalCheckbox.checked ? 'block' : 'none';
+            bgRemovalSettingsDiv.style.display = enableBgRemovalCheckbox.checked ? 'block' : 'none';
+        });
+        bgRemovalProviderSelect.addEventListener('change', () => {
+            bgApiKeys[bgCurrentProvider] = bgApiKeyInput.value.trim();
+            bgCurrentProvider = bgRemovalProviderSelect.value;
+            applyBgProviderUI(bgCurrentProvider);
         });
         enableWatermarkCheckbox.addEventListener('change', () => {
             watermarkSettingsDiv.style.display = enableWatermarkCheckbox.checked ? 'block' : 'none';
@@ -97,7 +120,10 @@ document.addEventListener('DOMContentLoaded', () => {
         erpBaseUrlInput.value = config.erpBaseUrl || '';
         erpApiKeyInput.value = config.erpApiKey || '';
         enableBgRemovalCheckbox.checked = !!config.enableBackgroundRemoval;
-        photoroomApiKeyInput.value = config.photoroomApiKey || '';
+        bgApiKeys = { myhandy: config.myhandyApiKey || '', photoroom: config.photoroomApiKey || '' };
+        bgCurrentProvider = BG_PROVIDER_UI[config.bgRemovalProvider] ? config.bgRemovalProvider : 'myhandy';
+        bgRemovalProviderSelect.value = bgCurrentProvider;
+        applyBgProviderUI(bgCurrentProvider);
         enableWatermarkCheckbox.checked = !!config.enableWatermark;
         takeTwoPhotosCheckbox.checked = !!config.takeTwoPhotos;
         if (config.watermarkDataUrl) {
@@ -111,9 +137,17 @@ document.addEventListener('DOMContentLoaded', () => {
         watermarkOpacityValue.textContent = config.watermarkOpacity || 0.4;
 
         updateCloudServiceUI(config.cloudService);
-        photoroomApiKeySection.style.display = config.enableBackgroundRemoval ? 'block' : 'none';
+        bgRemovalSettingsDiv.style.display = config.enableBackgroundRemoval ? 'block' : 'none';
         watermarkSettingsDiv.style.display = config.enableWatermark ? 'block' : 'none';
         drawWatermarkPreview();
+    }
+
+    function applyBgProviderUI(provider) {
+        const ui = BG_PROVIDER_UI[provider] || BG_PROVIDER_UI.myhandy;
+        bgApiKeyLabel.textContent = ui.label;
+        bgApiKeyInput.placeholder = ui.placeholder;
+        bgApiKeyHelp.textContent = ui.help;
+        bgApiKeyInput.value = bgApiKeys[provider] || '';
     }
 
     function updateCloudServiceUI(service) {
@@ -186,7 +220,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appConfig.erpBaseUrl && appConfig.erpApiKey) { appConfig.cloudService = 'erp'; }
         appConfig.ftpConfig = { host: ftpHostInput.value.trim(), user: ftpUserInput.value.trim(), pass: ftpPasswordInput.value };
         appConfig.enableBackgroundRemoval = enableBgRemovalCheckbox.checked;
-        appConfig.photoroomApiKey = photoroomApiKeyInput.value.trim();
+        bgApiKeys[bgCurrentProvider] = bgApiKeyInput.value.trim();
+        appConfig.bgRemovalProvider = bgCurrentProvider;
+        appConfig.myhandyApiKey = bgApiKeys.myhandy;
+        appConfig.photoroomApiKey = bgApiKeys.photoroom;
         appConfig.enableWatermark = enableWatermarkCheckbox.checked;
         appConfig.takeTwoPhotos = takeTwoPhotosCheckbox.checked;
         appConfig.watermarkPosition = watermarkPositionSelect.value;

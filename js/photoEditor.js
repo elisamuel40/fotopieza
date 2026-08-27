@@ -140,43 +140,117 @@ const PhotoEditor = (() => {
     }
 
 
+    // --- Remoción de fondo vía API ---
+
     /**
-     * Elimina el fondo de una imagen usando la API de Photoroom.
-     * @param {Blob} imageBlob - El Blob de la imagen a procesar.
-     * @param {string} apiKey - La API key de Photoroom.
-     * @returns {Promise<Blob|null>} Un Blob con la imagen sin fondo (PNG), o null si falla.
+     * Proveedores soportados para quitar el fondo.
+     * - myhandy: API propia (api.myhandy.tools) proxyeada por nginx en /api/bg/remove (mismo
+     *   origen, sin CORS). La key es opcional: si no se envía, nginx usa la del servidor.
+     * - photoroom: API pública llamada directamente desde el navegador. La key es obligatoria.
      */
-    async function _removeBackgroundViaAPI(imageBlob, apiKey) {
-        if (!apiKey) {
-            console.warn("Photoroom API key no proporcionada. Omitiendo remoción de fondo.");
-            return null;
+    const BG_PROVIDERS = {
+        myhandy: {
+            label: 'myhandy.tools',
+            url: '/api/bg/remove',
+            fileField: 'file',
+            requiresKey: false,
+            headers: (apiKey) => apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {}
+        },
+        photoroom: {
+            label: 'Photoroom',
+            url: 'https://sdk.photoroom.com/v1/segment',
+            fileField: 'image_file',
+            requiresKey: true,
+            headers: (apiKey) => ({ 'X-API-Key': apiKey })
         }
+    };
 
-        const formData = new FormData();
-        formData.append('image_file', imageBlob);
-        // formData.append('format', 'png'); // La API por defecto devuelve PNG si hay transparencia
+    const BG_TIMEOUT_MS = 100000; // rembg puede tardar; el proxy corta a los 90 s
+    const BG_MAX_RETRIES_429 = 2; // el gateway limita a 10 peticiones/minuto
 
-        try {
-            const response = await fetch('https://sdk.photoroom.com/v1/segment', {
-                method: 'POST',
-                headers: {
-                    'X-API-Key': apiKey,
-                },
-                body: formData,
-            });
+    function _sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Traduce un código HTTP de la API a un mensaje corto apto para un toast.
+     * @param {number} status
+     * @returns {string}
+     */
+    function _bgErrorMessage(status) {
+        if (status === 401 || status === 403) return 'API key invalida o no configurada';
+        if (status === 413) return 'imagen demasiado grande';
+        if (status === 422) return 'la API no acepto la imagen';
+        if (status === 429) return 'limite de peticiones alcanzado, espera un momento';
+        if (status >= 500) return `servicio no disponible (${status})`;
+        return `error ${status}`;
+    }
+
+    /**
+     * Elimina el fondo de una imagen usando el proveedor indicado.
+     * @param {Blob} imageBlob - Imagen de origen (JPEG, PNG o WebP).
+     * @param {object} [options]
+     * @param {string} [options.provider='myhandy'] - 'myhandy' | 'photoroom'.
+     * @param {string} [options.apiKey] - Key del proveedor. Opcional para myhandy.
+     * @returns {Promise<Blob>} PNG, normalmente con transparencia.
+     * @throws {Error} Con un mensaje en español listo para mostrar al usuario.
+     */
+    async function removeBackground(imageBlob, options = {}) {
+        const providerId = options.provider || 'myhandy';
+        const provider = BG_PROVIDERS[providerId];
+        if (!provider) {
+            throw new Error(`proveedor desconocido (${providerId})`);
+        }
+        const apiKey = (options.apiKey || '').trim();
+        if (provider.requiresKey && !apiKey) {
+            throw new Error(`falta la API key de ${provider.label}`);
+        }
+        const fileName = imageBlob.type === 'image/png' ? 'photo.png' : 'photo.jpg';
+
+        for (let attempt = 0; ; attempt++) {
+            const formData = new FormData();
+            formData.append(provider.fileField, imageBlob, fileName);
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), BG_TIMEOUT_MS);
+            let response;
+            try {
+                response = await fetch(provider.url, {
+                    method: 'POST',
+                    headers: provider.headers(apiKey),
+                    body: formData,
+                    signal: controller.signal
+                });
+            } catch (error) {
+                console.error(`Error de red al llamar a ${provider.label}:`, error);
+                if (error.name === 'AbortError') throw new Error('tiempo de espera agotado');
+                throw new Error('sin conexion con el servicio');
+            } finally {
+                clearTimeout(timer);
+            }
 
             if (response.ok) {
                 const resultBlob = await response.blob();
-                console.log("Fondo removido exitosamente por Photoroom. Tipo de Blob resultante:", resultBlob.type);
-                return resultBlob; // Suele ser image/png si hay transparencia
-            } else {
-                const errorData = await response.json().catch(() => ({ message: response.statusText }));
-                console.error(`Error de la API de Photoroom (${response.status}):`, errorData.message || errorData.detail || errorData);
-                return null;
+                if (!resultBlob.type.startsWith('image/')) {
+                    throw new Error('respuesta inesperada del servicio');
+                }
+                console.log(`Fondo removido por ${provider.label}. Tipo:`, resultBlob.type);
+                return resultBlob;
             }
-        } catch (error) {
-            console.error("Error de red o conexión al llamar a la API de Photoroom:", error);
-            return null;
+
+            if (response.status === 429 && attempt < BG_MAX_RETRIES_429) {
+                const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
+                const waitSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 6;
+                console.warn(`${provider.label} respondio 429; reintento ${attempt + 1} en ${waitSeconds}s`);
+                await _sleep(waitSeconds * 1000);
+                continue;
+            }
+
+            const detail = await response.json()
+                .then(data => data.detail || data.message || (data.error && data.error.message))
+                .catch(() => null);
+            console.error(`Error de ${provider.label} (${response.status}):`, detail || response.statusText);
+            throw new Error(_bgErrorMessage(response.status));
         }
     }
 
@@ -265,11 +339,10 @@ const PhotoEditor = (() => {
 
 
     /**
-     * Procesa una foto aplicando opcionalmente remoción de fondo y/o watermark.
-     * @param {Blob} photoBlob - El Blob de la imagen original o combinada.
-     * @param {object} options - Opciones de procesamiento.
-     * @param {boolean} [options.removeBackground=false] - Si se debe remover el fondo.
-     * @param {string} [options.photoroomApiKey] - API Key para Photoroom (necesaria si removeBackground es true).
+     * Procesa una foto: la aplana sobre fondo blanco, aplica opcionalmente un watermark y la
+     * devuelve como JPEG. La remoción de fondo se hace antes con removeBackground().
+     * @param {Blob} photoBlob - Imagen original, combinada o PNG sin fondo.
+     * @param {object} [options] - Opciones de procesamiento.
      * @param {boolean} [options.applyWatermark=false] - Si se debe aplicar watermark.
      * @param {Blob | HTMLImageElement | string} [options.watermarkSource] - Fuente del watermark (Blob, <img> ya cargado o DataURL).
      * @param {string} [options.watermarkPosition='center'] - Posición del watermark.
@@ -278,30 +351,20 @@ const PhotoEditor = (() => {
      * @returns {Promise<Blob>} El Blob de la imagen procesada (JPEG).
      */
     async function processPhoto(photoBlob, options = {}) {
-        let currentImageBlob = photoBlob;
+        const baseImgElement = await _blobToImage(photoBlob);
 
-        // 1. Remover fondo si está activado
-        if (options.removeBackground && options.photoroomApiKey) {
-            console.log("Intentando remover fondo...");
-            try {
-                const backgroundRemovedBlob = await _removeBackgroundViaAPI(currentImageBlob, options.photoroomApiKey);
-                if (backgroundRemovedBlob) {
-                    currentImageBlob = backgroundRemovedBlob; // Puede ser PNG con transparencia
-                    console.log("Fondo removido. Nuevo tipo de blob:", currentImageBlob.type);
-                } else {
-                    console.warn("No se pudo remover el fondo, se continuará con la imagen original para el watermark.");
-                }
-            } catch (error) {
-                console.error("Error durante la remoción de fondo:", error);
-                // Continuar con currentImageBlob original
-            }
-        }
+        // Canvas base con fondo blanco. Un PNG con transparencia (salida de removeBackground)
+        // se volvería negro al codificar JPEG si no se rellena antes.
+        const baseCanvas = document.createElement('canvas');
+        baseCanvas.width = baseImgElement.naturalWidth || baseImgElement.width;
+        baseCanvas.height = baseImgElement.naturalHeight || baseImgElement.height;
+        const baseCtx = baseCanvas.getContext('2d');
+        baseCtx.fillStyle = '#FFFFFF';
+        baseCtx.fillRect(0, 0, baseCanvas.width, baseCanvas.height);
+        baseCtx.drawImage(baseImgElement, 0, 0);
 
-        // Cargar la imagen actual (con o sin fondo) para aplicar watermark o convertir a JPEG final
-        const baseImgElement = await _blobToImage(currentImageBlob);
-        let finalCanvas;
+        let finalCanvas = baseCanvas;
 
-        // 2. Aplicar watermark si está activado
         if (options.applyWatermark && options.watermarkSource) {
             console.log("Aplicando watermark...");
             try {
@@ -316,47 +379,26 @@ const PhotoEditor = (() => {
                     throw new Error("Fuente de watermark no válida.");
                 }
 
-                finalCanvas = _applyWatermarkToCanvas(baseImgElement, watermarkImgElement, {
+                finalCanvas = _applyWatermarkToCanvas(baseCanvas, watermarkImgElement, {
                     watermarkPosition: options.watermarkPosition,
                     watermarkOpacity: options.watermarkOpacity,
                     watermarkScale: options.watermarkScale,
-                    padding: options.watermarkPadding // Renombrar padding de options
+                    padding: options.watermarkPadding
                 });
             } catch (error) {
                 console.error("Error al aplicar watermark:", error);
-                // Si falla el watermark, usamos la imagen tal como estaba antes del intento de watermark
-                const tempCanvas = document.createElement('canvas');
-                tempCanvas.width = baseImgElement.naturalWidth || baseImgElement.width;
-                tempCanvas.height = baseImgElement.naturalHeight || baseImgElement.height;
-                const tempCtx = tempCanvas.getContext('2d');
-                tempCtx.drawImage(baseImgElement, 0, 0); // Dibujar la imagen base (con o sin fondo)
-                finalCanvas = tempCanvas;
+                // Si falla el watermark, se devuelve la imagen base tal cual
+                finalCanvas = baseCanvas;
             }
-        } else {
-            // Si no hay watermark, solo necesitamos el canvas con la imagen (con o sin fondo)
-            // para convertir a JPEG final.
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = baseImgElement.naturalWidth || baseImgElement.width;
-            tempCanvas.height = baseImgElement.naturalHeight || baseImgElement.height;
-            const tempCtx = tempCanvas.getContext('2d');
-            // Importante: Si currentImageBlob era PNG con transparencia (de Photoroom)
-            // y queremos un JPEG con fondo blanco, hay que rellenar el fondo.
-            if (currentImageBlob.type === 'image/png') {
-                 tempCtx.fillStyle = '#FFFFFF'; // Fondo blanco
-                 tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-            }
-            tempCtx.drawImage(baseImgElement, 0, 0);
-            finalCanvas = tempCanvas;
         }
 
-        // 3. Devolver Blob final como JPEG
         return _canvasToBlob(finalCanvas, 'image/jpeg', 0.9);
     }
 
     // Exponer la interfaz pública del módulo
     return {
         combineImages,
+        removeBackground,
         processPhoto
-        // Las funciones con _ son "privadas" y no se exponen, pero podrían si fueran útiles externamente.
     };
 })();

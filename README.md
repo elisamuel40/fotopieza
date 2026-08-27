@@ -7,7 +7,7 @@ Fotopieza es una **aplicación web progresiva (PWA)** pensada para la captura fo
 - Carga un catálogo de productos desde un archivo **CSV** con SKU, descripción y opcionalmente UPC.
 - Muestra la información de la pieza al escanear su código de barras.
 - Toma una o dos fotografías por pieza y guarda los registros en **IndexedDB** para su uso fuera de línea.
-- Permite aplicar **watermarks** y eliminación de fondo mediante la API de Photoroom.
+- Permite aplicar **watermarks** y eliminar el fondo de las fotos con la API propia de `api.myhandy.tools` (a través de un proxy en nginx, ver `docs/DEPLOY.md`) o con Photoroom.
 - Sincroniza las fotos guardadas a servicios de nube (Google Drive, Dropbox) o vía FTP cuando hay conexión.
 - Funciona como PWA y puede instalarse en dispositivos móviles.
 

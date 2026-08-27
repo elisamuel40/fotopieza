@@ -16,9 +16,11 @@ const ConfigManager = (() => {
             path: 'uploads/',
             backendUrl: '/api/upload-ftp.php' // URL del script backend para FTP
         },
-        photoroomApiKey: '', // Específico para Photoroom si es diferente de cloudApiKey
-        enableWatermark: false,
         enableBackgroundRemoval: false,
+        bgRemovalProvider: 'myhandy', // 'myhandy' (proxy /api/bg/remove) o 'photoroom'
+        myhandyApiKey: '', // Opcional: si está vacío, nginx usa la key configurada en el servidor
+        photoroomApiKey: '', // Obligatoria si bgRemovalProvider es 'photoroom'
+        enableWatermark: false,
         watermarkPosition: 'center', // 'center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'tile'
         watermarkOpacity: 0.4, // 0.0 a 1.0
         watermarkScale: 0.15, // 0.01 a 1.0 (escala relativa al ancho de la imagen base)

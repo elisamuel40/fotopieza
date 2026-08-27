@@ -103,11 +103,17 @@
             <div class="card-body">
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" role="switch" id="enableBackgroundRemoval">
-                    <label class="form-check-label" for="enableBackgroundRemoval">Remover Fondo (API Photoroom)</label>
+                    <label class="form-check-label" for="enableBackgroundRemoval">Remover Fondo</label>
                 </div>
-                <div id="photoroomApiKeySection" class="mt-2" style="display:none;">
-                    <label for="photoroomApiKey" class="form-label">Photoroom API Key:</label>
-                    <input type="text" class="form-control" id="photoroomApiKey" placeholder="API Key de Photoroom">
+                <div id="bgRemovalSettings" class="mt-2" style="display:none;">
+                    <label for="bgRemovalProvider" class="form-label">Proveedor:</label>
+                    <select class="form-select mb-2" id="bgRemovalProvider">
+                        <option value="myhandy">myhandy.tools (servidor propio)</option>
+                        <option value="photoroom">Photoroom</option>
+                    </select>
+                    <label for="bgApiKey" class="form-label" id="bgApiKeyLabel">API Key:</label>
+                    <input type="text" class="form-control" id="bgApiKey" placeholder="API Key" autocomplete="off">
+                    <small class="form-text text-muted" id="bgApiKeyHelp"></small>
                 </div>
                 <div class="form-check form-switch mt-3">
                     <input class="form-check-input" type="checkbox" role="switch" id="takeTwoPhotos">
