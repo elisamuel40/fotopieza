@@ -1,6 +1,6 @@
 // service-worker.js
 
-const CACHE_NAME = 'autopartes-pwa-v2.0';
+const CACHE_NAME = 'autopartes-pwa-v2.1';
 
 // Pre-cache static assets and the new HTML pages
 const STATIC_ASSETS = [
@@ -38,6 +38,9 @@ self.addEventListener('fetch', (event) => {
 
     // Peticiones a APIs externas (Google Drive, Photoroom, etc.) siempre a la red
     if (!event.request.url.startsWith(self.location.origin)) return;
+
+    // El proxy hacia la API de myhandy (/api/bg/*) nunca se cachea
+    if (new URL(event.request.url).pathname.startsWith('/api/')) return;
 
     event.respondWith(
         fetch(event.request, { cache: 'no-store' })

@@ -1,0 +1,14 @@
+# Nada de esto debe acabar servido por nginx (COPY . /usr/share/nginx/html)
+.git
+.gitignore
+.worktrees
+.opencode
+.claude
+docs
+.env
+.env.*
+.DS_Store
+Dockerfile
+.dockerignore
+docker-compose.yml
+*.md

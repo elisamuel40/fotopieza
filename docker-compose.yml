@@ -1,0 +1,12 @@
+# SOLO para desarrollo local (docker compose up --build -> http://localhost:8082).
+# En el homelab este archivo se ignora: el servicio vive en ~/homelab/docker-compose.yml
+# con build: ./fotopieza. Ver docs/DEPLOY.md.
+services:
+  fotopieza:
+    build: .
+    container_name: fotopieza-dev
+    ports:
+      - "8082:80"
+    env_file:
+      - .env
+    restart: unless-stopped

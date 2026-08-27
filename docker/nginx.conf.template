@@ -1,0 +1,74 @@
+# Plantilla de nginx. El entrypoint de nginx:alpine la procesa con envsubst y la
+# escribe en /etc/nginx/conf.d/default.conf. Solo se sustituyen las variables que
+# empiezan por MYHANDY_ (ver NGINX_ENVSUBST_FILTER en el Dockerfile); $uri, $host,
+# $http_authorization, etc. se conservan tal cual.
+# NGINX_LOCAL_RESOLVERS lo exporta el propio entrypoint a partir de /etc/resolv.conf.
+
+# Cabecera Authorization que se envia a la API de myhandy:
+# - si la app manda su propia key (campo en Configuracion), se reenvia tal cual;
+# - si no manda nada, se usa la key del servidor (MYHANDY_API_KEY).
+map $http_authorization $bg_auth {
+    default $http_authorization;
+    ""      "Bearer ${MYHANDY_API_KEY}";
+}
+
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index camera.html;
+
+    # DNS del contenedor: resuelve el upstream en caliente en vez de una sola vez al arrancar.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=30s ipv6=off;
+
+    # docker/ tiene que estar en el contexto de build (COPY .), pero no se sirve
+    location ^~ /docker/ {
+        return 404;
+    }
+
+    # No cachear el SW ni HTML nunca
+    location ~* (service-worker\.js|\.html)$ {
+        add_header Cache-Control "no-store, no-cache, must-revalidate";
+        add_header Pragma "no-cache";
+        expires 0;
+    }
+
+    # JS y CSS: revalidar siempre
+    location ~* \.(js|css)$ {
+        add_header Cache-Control "no-cache, must-revalidate";
+        expires 0;
+    }
+
+    # Assets estaticos (imagenes): cachear normalmente
+    location ~* \.(png|svg|jpg|jpeg|gif|ico|webp)$ {
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    # Proxy hacia la API de quitar fondo (api.myhandy.tools).
+    # Ruta EXACTA a proposito: solo este endpoint recibe la key del servidor.
+    location = /api/bg/remove {
+        limit_except POST { deny all; }
+        client_max_body_size 25m;
+
+        set $bg_upstream "${MYHANDY_API_URL}";
+        proxy_pass $bg_upstream/v1/image/remove-background;
+        proxy_http_version 1.1;
+        proxy_set_header Authorization $bg_auth;
+        proxy_ssl_server_name on;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 90s;
+        proxy_read_timeout 90s;
+    }
+
+    # Salud de la API (sin auth). Sirve para verificar el despliegue.
+    location = /api/bg/health {
+        set $bg_upstream "${MYHANDY_API_URL}";
+        proxy_pass $bg_upstream/health;
+        proxy_ssl_server_name on;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+    }
+
+    location / {
+        try_files $uri $uri/ /camera.html;
+    }
+}
